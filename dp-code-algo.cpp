@@ -35,7 +35,7 @@ the next 5* character you receive will 100% be the target character*/
 
 
 bool validState(int copies, int guarantee, int pity)
-{ return copies>=1 && copies <= 7 && (guarantee == 0 || guarantee ==1) && pity>=0 && pity<HARD_PITY ;
+{ return copies >= MIN_COPIES && copies <= MAX_COPIES && (guarantee == 0 || guarantee ==1) && pity>=0 && pity<HARD_PITY ;
 }
 
 
