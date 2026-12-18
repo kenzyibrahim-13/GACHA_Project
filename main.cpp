@@ -2,7 +2,9 @@
 #include <iomanip>
 #include <cmath>
 #include <chrono>
+#include <vector>
 #include "divide_conquer.hpp"
+#include "dp-code-algo.h"
 
 //mock banner pmf (hard pity at 90 pulls & soft pity at 74)
 double* create_mock_banner(int& len){
@@ -113,5 +115,17 @@ int main(){
         delete[] bench_lengths;
     }
 
+    //test 5: integration with m1's code (dp)
+    dpResult dp_b1 = probCalculator(1, 0, 0);
+    dpResult dp_b2 = probCalculator(1, 0, 0);
+    double* dp_banners[2] = { dp_b1.pmf.data(), dp_b2.pmf.data() };
+    int dp_lengths[2] = { static_cast<int>(dp_b1.pmf.size()), static_cast<int>(dp_b2.pmf.size()) };
+    CombinedDistribution dp_res = solve_multi_banner(dp_banners, dp_lengths, 2, -1);
+    std::cout << "\n=== Test 5: DP + Divide & Conquer Integration ===\n";
+    std::cout << "Total Probability Sum: " << dp_res.cdf[dp_res.length - 1] << "\n";
+    std::cout << "50% Confidence Pulls: " << get_pulls_for_confidence(dp_res, 0.50) << "\n";
+    std::cout << "90% Confidence Pulls: " << get_pulls_for_confidence(dp_res, 0.90) << "\n";
+    free_distribution(dp_res);
+    
     return 0;
 }
