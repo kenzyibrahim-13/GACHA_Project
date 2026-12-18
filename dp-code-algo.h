@@ -19,7 +19,7 @@ struct dpResult
 
 bool validState (int desiredTargetCopies , int initialGuarantee, int initialPity);
 dpResult probCalculator (int desiredTargetCopies, int initialGuarantee, int initialPity);
-int pullsForConfidence (dpResult result, double confidence);
+int pullsForConfidence (const dpResult& result, double confidence);
 
 
 #endif // DP-CODE-ALGO_H_INCLUDED
