@@ -28,6 +28,7 @@ Browser (web/)  ──HTTP/JSON──►  server.py  ──runs──►  build/
 | `engine/gacha_engine.cpp` | **M4** Integration CLI: every module → JSON | Member 4 |
 | `server.py`, `web/` | **M4** Dashboard UI | Member 4 |
 | `tests/test_randomizer.cpp` | Randomizer unit tests | M3 / M5 |
+| `tests/test_all.cpp` | Unified QA suite for all modules | M5 |
 
 ## Engine commands (JSON interface)
 
@@ -52,7 +53,29 @@ Example: `build\gacha_engine.exe dp 1 0 0 90` returns `{"ok":true,"chance":0.593
 
 ## Run the tests
 
+**Unified QA suite (all modules, 53 checks):** run `tests.bat` (Windows) or `sh tests.sh` (Mac/Linux).
+
+It covers:
+- **Rules**: base rate, soft pity at 74, hard pity at 90.
+- **M1 DP**: total probability = 1 for C = 1..7; edge cases N = 0, p = 89, guaranteed = 1; invalid inputs; percentile correctness.
+- **M2 D&C**: hand-checked convolution; K = 0 and K = 1; order independence; budget truncation.
+- **M3 Randomizer**: seed determinism; chi-square uniformity; hard pity and guarantee transitions; 10-pull = 10 × 1-pull; simulation matches the DP within 2%; Luck Judge.
+- **Knapsack**: classic example; zero budget; validation.
+
+Only the randomizer tests:
 ```
 g++ -std=c++11 -O2 -static -o build/test_randomizer tests/test_randomizer.cpp engine/randomizer.cpp engine/dp_calculator.cpp
 build/test_randomizer
 ```
+
+## Complexity summary
+
+| Algorithm | Time | Space |
+|---|---|---|
+| M1 DP | O(N·C·P) | O(C·P) (rolling array) |
+| Percentile query | O(log N) | O(1) |
+| M2 D&C merge of K banners | O(K²·N²) total, depth O(log K) | O(K·N) |
+| M3 PRNG / one wish | O(1) | O(1) |
+| Knapsack | O(n·W) | O(n·W) |
+
+> Note: with full-length arrays the D&C tree's top merge alone costs (KN/2)², so the total is Θ(K²N²), the same order as merging one by one (the Benchmarks tab shows this). The roadmap's O(K·N² log K) only holds when every array is capped at a fixed budget length.

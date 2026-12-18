@@ -60,6 +60,16 @@
             <button class="btn small" id="resetBtn">Reset</button>
           </div>
           <p class="hint">Same seed → exactly the same pulls (Mulberry32 PRNG).</p>
+          <div class="presets">
+            <small>Quick start:</small>
+            <button class="preset" data-wish="0,0">Fresh</button>
+            <button class="preset" data-wish="72,0">Near soft pity</button>
+            <button class="preset" data-wish="85,1">Guaranteed + 85</button>
+          </div>
+          <div class="badges">
+            <span class="bigo" title="Mulberry32: one add, a few shifts, xors and multiplies per number">PRNG O(1) / pull</span>
+            <span class="bigo" title="Luck Judge runs the DP once for the finished hunt, then reads one CDF value">Luck Judge O(N·P) DP + O(1) lookup</span>
+          </div>
         </div>
       </div>
 
@@ -96,6 +106,13 @@
       <div class="grid two">
         <div class="card controls">
           <h3>Your Situation</h3>
+          <div class="presets">
+            <button class="preset" data-odds="0,1,90,0">Fresh start</button>
+            <button class="preset" data-odds="73,1,30,0">Soft pity (73)</button>
+            <button class="preset" data-odds="0,1,90,1">Guaranteed</button>
+            <button class="preset" data-odds="89,1,1,0">Pity 89</button>
+            <button class="preset" data-odds="0,7,900,0">C6 (7 copies)</button>
+          </div>
           <div class="control">
             <label>Current pity <b id="oPityVal">0</b></label>
             <input type="range" id="oPity" min="0" max="89" value="0">
@@ -128,6 +145,11 @@
                 <div class="chip"><small>Average</small><b id="oExp">–</b></div>
               </div>
               <p class="hint" id="oMeta"></p>
+              <div class="badges">
+                <span class="bigo" title="N pulls x C copies x 2 guarantee states x P = 90 pity values">DP time O(N·C·P)</span>
+                <span class="bigo" title="Only two layers (this pull and the next) are kept: a rolling array">Space O(C·P), rolling array</span>
+                <span class="bigo" title="The CDF is sorted, so 50/90/99% use binary search">Percentile O(log N)</span>
+              </div>
             </div>
           </div>
           <canvas id="oddsChart" class="chart"></canvas>
@@ -141,6 +163,11 @@
       <div class="grid two">
         <div class="card controls">
           <h3>Banners to clear</h3>
+          <div class="presets">
+            <button class="preset" data-multi="charWeapon">Char + Weapon</button>
+            <button class="preset" data-multi="twoChars">2 Chars + Weapon</button>
+            <button class="preset" data-multi="whale">C2 + Weapon</button>
+          </div>
           <div id="bannerList"></div>
           <button class="btn small" id="addBanner">＋ Add banner</button>
           <div class="control">
@@ -160,6 +187,11 @@
                 <div class="chip"><small>99% sure</small><b id="mP99">–</b></div>
               </div>
               <p class="hint" id="mMeta"></p>
+              <div class="badges">
+                <span class="bigo" title="The banners are split in half until one is left, so the tree has log K levels">Recursion depth O(log K)</span>
+                <span class="bigo" title="With full-length arrays the top merge alone costs (KN/2)^2, so the total is Theta(K^2 N^2), the same order as merging one by one. The roadmap's O(K N^2 log K) only holds if arrays are capped at a fixed budget.">Total O(K²·N²)</span>
+                <span class="bigo" title="Binary search on the combined CDF">Percentile O(log KN)</span>
+              </div>
             </div>
           </div>
           <canvas id="multiChart" class="chart"></canvas>
@@ -181,6 +213,10 @@
             <input type="range" id="pBudget" min="0" max="2000" value="400">
           </div>
           <p class="hint">Cost of each character = pulls needed to be 90% sure (from the DP). The 0/1 knapsack picks the most valuable set you can afford.</p>
+          <div class="badges">
+            <span class="bigo" title="n characters x W wishes table">Knapsack O(n·W) time &amp; space</span>
+            <span class="bigo" title="Walk back through the table once">Backtrack O(n)</span>
+          </div>
         </div>
         <div class="card">
           <h3>Best plan</h3>
@@ -205,12 +241,12 @@
       </div>
       <div class="grid two">
         <div class="card">
-          <h3>Module 1 · DP time vs N</h3>
+          <h3>Module 1 · DP time vs N <span class="bigo">expected O(N·C·P), about quadratic in C</span></h3>
           <canvas id="benchDp" class="chart"></canvas>
           <div id="benchDpTable" class="table"></div>
         </div>
         <div class="card">
-          <h3>Module 2 · Combining K banners</h3>
+          <h3>Module 2 · Combining K banners <span class="bigo">both about O(K²·N²)</span></h3>
           <canvas id="benchDc" class="chart"></canvas>
           <div class="legend"><span class="lg gold"></span>Divide &amp; Conquer tree <span class="lg cyan"></span>One-by-one merging</div>
           <div id="benchDcTable" class="table"></div>

@@ -282,6 +282,24 @@ input[type=range] { width: 100%; accent-color: var(--gold); cursor: pointer; }
 .table .tr:nth-child(odd) { background: rgba(255,255,255,.04); }
 .table .th { color: var(--muted); }
 
+/* ---------- presets & Big-O badges ---------- */
+.presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.presets small { font-size: 11px; color: var(--muted); margin-right: 2px; }
+.preset {
+  font: inherit; font-size: 12px; color: var(--text); cursor: pointer;
+  background: rgba(176,124,255,.12); border: 1px solid rgba(176,124,255,.35);
+  padding: 4px 10px; border-radius: 999px; transition: all .15s;
+}
+.preset:hover { background: rgba(176,124,255,.3); transform: translateY(-1px); }
+.preset.active { background: var(--purple); color: #fff; border-color: var(--purple); }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.bigo {
+  font-family: Consolas, "Courier New", monospace; font-size: 11px; font-weight: 600;
+  color: var(--cyan); background: rgba(79,227,214,.08); border: 1px solid rgba(79,227,214,.3);
+  padding: 3px 8px; border-radius: 6px; cursor: help; white-space: nowrap;
+}
+h3 .bigo { margin-left: 8px; vertical-align: middle; }
+
 .toast {
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px);
   background: #2a1830; border: 1px solid var(--pink); color: #fff; padding: 12px 20px;

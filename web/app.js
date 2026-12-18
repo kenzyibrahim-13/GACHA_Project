@@ -180,6 +180,16 @@ function drawLuck(L) {
 $("wish1").onclick = () => wish(1);
 $("wish10").onclick = () => wish(10);
 $("resetBtn").onclick = () => newSession(Number($("seedInput").value) || 0);
+
+// presets: start a new session from a chosen pity / guarantee (great for demos)
+document.querySelectorAll("[data-wish]").forEach(btn => btn.addEventListener("click", () => {
+  const [pity, g] = btn.dataset.wish.split(",").map(Number);
+  newSession(Number($("seedInput").value) || 0);
+  W.pity = W.huntP = pity;
+  W.guarantee = W.huntG = g;
+  renderWishState();
+  toast(`Starting at pity ${pity}${g ? " with guarantee" : ""}. Try a 10-pull!`);
+}));
 const startSeed = Math.floor(Math.random() * 1e9);
 $("seedInput").value = startSeed;
 newSession(startSeed);
@@ -241,6 +251,17 @@ function drawOdds() {
 
 const updateOddsSoon = debounce(updateOdds);
 ["oPity", "oCopies", "oBudget", "oGuarantee"].forEach(id => $(id).addEventListener("input", updateOddsSoon));
+
+// presets: data-odds = "pity,copies,budget,guarantee"
+document.querySelectorAll("[data-odds]").forEach(btn => btn.addEventListener("click", () => {
+  const [pity, copies, budget, g] = btn.dataset.odds.split(",").map(Number);
+  $("oPity").value = pity;
+  $("oCopies").value = copies;
+  $("oBudget").value = budget;
+  $("oGuarantee").checked = !!g;
+  document.querySelectorAll("[data-odds]").forEach(b => b.classList.toggle("active", b === btn));
+  updateOdds();
+}));
 
 $("mcBtn").onclick = async () => {
   const p = oddsParams();
@@ -333,6 +354,27 @@ function drawMulti() {
 const updateMultiSoon = debounce(updateMulti);
 $("mBudget").addEventListener("input", updateMultiSoon);
 renderBannerList();
+
+const MULTI_PRESETS = {
+  charWeapon: { budget: 250, list: [
+    { name: "Aurora (character)", copies: 1, g: 0, pity: 0 },
+    { name: "Starfall Bow (weapon)", copies: 1, g: 0, pity: 20 }] },
+  twoChars: { budget: 400, list: [
+    { name: "Aurora (character)", copies: 1, g: 0, pity: 0 },
+    { name: "Kael (character)", copies: 1, g: 1, pity: 10 },
+    { name: "Starfall Bow (weapon)", copies: 1, g: 0, pity: 0 }] },
+  whale: { budget: 700, list: [
+    { name: "Aurora C2 (3 copies)", copies: 3, g: 0, pity: 0 },
+    { name: "Starfall Bow (weapon)", copies: 1, g: 0, pity: 0 }] }
+};
+document.querySelectorAll("[data-multi]").forEach(btn => btn.addEventListener("click", () => {
+  const p = MULTI_PRESETS[btn.dataset.multi];
+  banners = p.list.map(b => ({ ...b }));
+  $("mBudget").value = p.budget;
+  document.querySelectorAll("[data-multi]").forEach(b => b.classList.toggle("active", b === btn));
+  renderBannerList();
+  updateMulti();
+}));
 
 // =====================================================================
 // 4) BUDGET PLANNER  -> 0/1 knapsack (costs from Module 1)
