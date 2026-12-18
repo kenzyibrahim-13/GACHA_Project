@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GACHA-OPT · Wish Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="stars"></div>
+
+  <header>
+    <div class="logo">
+      <span class="logo-star">✦</span>
+      <div>
+        <h1>GACHA-OPT</h1>
+        <p>Probabilistic Drop-Rate Modeling &amp; Multi-Banner Optimization</p>
+      </div>
+    </div>
+    <nav id="tabs">
+      <button class="tab active" data-tab="wish">✨ Wish Simulator</button>
+      <button class="tab" data-tab="odds">📈 Odds Calculator</button>
+      <button class="tab" data-tab="multi">🧩 Multi-Banner</button>
+      <button class="tab" data-tab="planner">💰 Budget Planner</button>
+      <button class="tab" data-tab="bench">⏱ Benchmarks</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ================= WISH SIMULATOR (Module 3) ================= -->
+    <section id="wish" class="page active">
+      <div class="grid wish-top">
+        <div class="card banner">
+          <div class="banner-art">🌅</div>
+          <div class="banner-text">
+            <span class="tag">Limited Event Banner</span>
+            <h2>Aurora <small>· Dawn Empress</small></h2>
+            <p>Soft pity from pull 74 · Hard pity at 90 · 50/50 on every 5★</p>
+            <div class="wish-buttons">
+              <button class="btn btn-wish" id="wish1">Wish ×1 <span>160 💎</span></button>
+              <button class="btn btn-wish gold" id="wish10">Wish ×10 <span>1600 💎</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card state">
+          <h3>Banner State</h3>
+          <div class="pity-label"><span>5★ Pity</span><b id="pityText">0 / 90</b></div>
+          <div class="pity-bar"><div id="pityFill"></div><i class="soft-mark" title="Soft pity starts"></i></div>
+          <div class="pity-legend"><span>0</span><span>soft 74</span><span>90</span></div>
+          <div class="state-row">
+            <div><small>Next 5★ chance</small><b id="rateText">0.6%</b></div>
+            <div><small>50/50 status</small><b id="guaranteeText" class="badge">Coin flip</b></div>
+            <div><small>4★ pity</small><b id="pity4Text">0 / 10</b></div>
+          </div>
+          <div class="seed-row">
+            <label>Seed <input id="seedInput" type="number" min="0" max="4294967295"></label>
+            <button class="btn small" id="resetBtn">Reset</button>
+          </div>
+          <p class="hint">Same seed → exactly the same pulls (Mulberry32 PRNG).</p>
+        </div>
+      </div>
+
+      <div class="card results-card">
+        <div id="results" class="results"><p class="placeholder">Make a wish to see your pulls ✨</p></div>
+      </div>
+
+      <div class="grid three">
+        <div class="card">
+          <h3>Session Stats</h3>
+          <div class="stats">
+            <div><small>Total pulls</small><b id="stTotal">0</b></div>
+            <div><small>Gems spent</small><b id="stGems">0</b></div>
+            <div><small>Aurora</small><b id="stFeatured" class="gold-text">0</b></div>
+            <div><small>Other 5★</small><b id="stLost">0</b></div>
+            <div><small>4★</small><b id="stFour" class="purple-text">0</b></div>
+            <div><small>Pulls this hunt</small><b id="stHunt">0</b></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Luck Judge</h3>
+          <div id="luckBox" class="luck"><p class="placeholder">Get Aurora to see how lucky you were compared with the exact DP odds.</p></div>
+          <canvas id="luckChart" class="chart small-chart"></canvas>
+        </div>
+        <div class="card">
+          <h3>Pull History</h3>
+          <ul id="history" class="history"><li class="placeholder">No 4★ or 5★ yet.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ODDS CALCULATOR (Module 1) ================= -->
+    <section id="odds" class="page">
+      <div class="grid two">
+        <div class="card controls">
+          <h3>Your Situation</h3>
+          <div class="control">
+            <label>Current pity <b id="oPityVal">0</b></label>
+            <input type="range" id="oPity" min="0" max="89" value="0">
+          </div>
+          <div class="control">
+            <label>Copies wanted <b id="oCopiesVal">1 (C0)</b></label>
+            <input type="range" id="oCopies" min="1" max="7" value="1">
+          </div>
+          <div class="control">
+            <label>Wish budget <b id="oBudgetVal">90</b></label>
+            <input type="range" id="oBudget" min="0" max="1260" value="90">
+          </div>
+          <div class="control toggle-row">
+            <label>Guaranteed next 5★ (lost last 50/50)</label>
+            <label class="switch"><input type="checkbox" id="oGuarantee"><span></span></label>
+          </div>
+          <button class="btn" id="mcBtn">🎲 Verify with 20,000 simulated players</button>
+          <p class="hint" id="mcText">Runs the wish randomizer (Module 3) many times and overlays the result on the exact curve.</p>
+        </div>
+
+        <div class="card">
+          <div class="result-head">
+            <div class="ring" id="oRing"><span id="oChance">–</span></div>
+            <div>
+              <h3>Chance of success within budget</h3>
+              <div class="chips">
+                <div class="chip"><small>50% sure</small><b id="oP50">–</b></div>
+                <div class="chip"><small>90% sure</small><b id="oP90">–</b></div>
+                <div class="chip"><small>99% sure</small><b id="oP99">–</b></div>
+                <div class="chip"><small>Average</small><b id="oExp">–</b></div>
+              </div>
+              <p class="hint" id="oMeta"></p>
+            </div>
+          </div>
+          <canvas id="oddsChart" class="chart"></canvas>
+          <div class="legend"><span class="lg gold"></span>Exact CDF (DP) <span class="lg purple"></span>Chance on each pull (PMF, scaled) <span class="lg cyan dashed"></span>Simulated</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= MULTI-BANNER (Module 2) ================= -->
+    <section id="multi" class="page">
+      <div class="grid two">
+        <div class="card controls">
+          <h3>Banners to clear</h3>
+          <div id="bannerList"></div>
+          <button class="btn small" id="addBanner">＋ Add banner</button>
+          <div class="control">
+            <label>Total wish budget <b id="mBudgetVal">250</b></label>
+            <input type="range" id="mBudget" min="0" max="2000" value="250">
+          </div>
+          <p class="hint">Each banner's curve comes from the DP (Module 1); they are merged by the Divide &amp; Conquer convolution tree (Module 2).</p>
+        </div>
+        <div class="card">
+          <div class="result-head">
+            <div class="ring" id="mRing"><span id="mChance">–</span></div>
+            <div>
+              <h3>Chance of clearing ALL banners</h3>
+              <div class="chips">
+                <div class="chip"><small>50% sure</small><b id="mP50">–</b></div>
+                <div class="chip"><small>90% sure</small><b id="mP90">–</b></div>
+                <div class="chip"><small>99% sure</small><b id="mP99">–</b></div>
+              </div>
+              <p class="hint" id="mMeta"></p>
+            </div>
+          </div>
+          <canvas id="multiChart" class="chart"></canvas>
+          <div class="legend" id="multiLegend"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= BUDGET PLANNER (knapsack branch) ================= -->
+    <section id="planner" class="page">
+      <div class="grid two">
+        <div class="card controls">
+          <h3>Wishlist</h3>
+          <div class="plan-head"><span>Character</span><span>Copies</span><span>Value (1-10)</span><span></span></div>
+          <div id="planList"></div>
+          <button class="btn small" id="addPlan">＋ Add character</button>
+          <div class="control">
+            <label>Wishes you have <b id="pBudgetVal">400</b></label>
+            <input type="range" id="pBudget" min="0" max="2000" value="400">
+          </div>
+          <p class="hint">Cost of each character = pulls needed to be 90% sure (from the DP). The 0/1 knapsack picks the most valuable set you can afford.</p>
+        </div>
+        <div class="card">
+          <h3>Best plan</h3>
+          <div class="chips">
+            <div class="chip"><small>Total value</small><b id="pValue">–</b></div>
+            <div class="chip"><small>Wishes used</small><b id="pUsed">–</b></div>
+            <div class="chip"><small>Left over</small><b id="pLeft">–</b></div>
+          </div>
+          <div id="planResult" class="plan-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= BENCHMARKS ================= -->
+    <section id="bench" class="page">
+      <div class="card bench-head">
+        <div>
+          <h3>Runtime scaling</h3>
+          <p class="hint">Times the real C++ modules: DP as N grows (more copies → more pulls), and multi-banner merging as K grows.</p>
+        </div>
+        <button class="btn gold" id="benchBtn">▶ Run benchmarks</button>
+      </div>
+      <div class="grid two">
+        <div class="card">
+          <h3>Module 1 · DP time vs N</h3>
+          <canvas id="benchDp" class="chart"></canvas>
+          <div id="benchDpTable" class="table"></div>
+        </div>
+        <div class="card">
+          <h3>Module 2 · Combining K banners</h3>
+          <canvas id="benchDc" class="chart"></canvas>
+          <div class="legend"><span class="lg gold"></span>Divide &amp; Conquer tree <span class="lg cyan"></span>One-by-one merging</div>
+          <div id="benchDcTable" class="table"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="flash" class="flash"></div>
+  <div id="toast" class="toast"></div>
+
+  <script src="plot.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

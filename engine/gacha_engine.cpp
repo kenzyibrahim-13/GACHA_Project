@@ -1,0 +1,291 @@
+// =====================================================================
+// Module 4 - Integration layer (Member 4)
+// One small command-line program that connects all algorithm modules
+// and prints JSON, so the web dashboard can talk to the C++ code.
+//
+//   gacha_engine dp       <copies> <guarantee> <pity> <budget>
+//   gacha_engine multi    <budget> <K> [<copies> <guarantee> <pity>] x K
+//   gacha_engine wish     <rng> <pity> <guarantee> <pity4> <huntPulls> <huntG> <huntP> <count>
+//   gacha_engine simulate <copies> <guarantee> <pity> <trials> <seed>
+//   gacha_engine knapsack <budget> <n> [<name> <copies> <value>] x n
+//   gacha_engine bench
+// =====================================================================
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+#include <chrono>
+
+#include "gacha_rules.hpp"
+#include "dp_calculator.hpp"
+#include "divide_conquer.hpp"
+#include "randomizer.hpp"
+#include "knapsack.hpp"
+
+using namespace std;
+
+// ---------------- tiny JSON helpers ----------------
+static void fail(const char* msg) { printf("{\"ok\":false,\"error\":\"%s\"}\n", msg); }
+
+static void printArray(const double* a, int n) {
+    printf("[");
+    for (int i = 0; i < n; i++) printf(i ? ",%.8g" : "%.8g", a[i]);
+    printf("]");
+}
+
+static void printString(const string& s) {
+    printf("\"");
+    for (size_t i = 0; i < s.size(); i++) {
+        char c = s[i];
+        if (c == '"' || c == '\\') printf("\\%c", c);
+        else if ((unsigned char)c >= 32) printf("%c", c);
+    }
+    printf("\"");
+}
+
+static int argInt(int argc, char** argv, int i) { return i < argc ? atoi(argv[i]) : 0; }
+
+static double nowMs() {
+    return chrono::duration<double, milli>(chrono::high_resolution_clock::now().time_since_epoch()).count();
+}
+
+// ---------------- Module 1: single banner odds ----------------
+static int cmdDp(int argc, char** argv) {
+    if (argc < 6) { fail("usage: dp copies guarantee pity budget"); return 1; }
+    int copies = argInt(argc, argv, 2), g = argInt(argc, argv, 3), pity = argInt(argc, argv, 4);
+    int budget = argInt(argc, argv, 5);
+    if (!isValidState(copies, g, pity)) { fail("invalid state (copies 1-7, guarantee 0/1, pity 0-89)"); return 1; }
+
+    double t0 = nowMs();
+    DPResult r = probCalculator(copies, g, pity);
+    double t1 = nowMs();
+
+    double chance = budget <= 0 ? 0.0 : (budget >= r.maxPulls ? r.cdf[r.maxPulls] : r.cdf[budget]);
+    double expected = 0.0;
+    for (int n = 0; n <= r.maxPulls; n++) expected += n * r.pmf[n];
+
+    printf("{\"ok\":true,\"maxPulls\":%d,\"budget\":%d,\"chance\":%.8g,\"expected\":%.4f,"
+           "\"p50\":%d,\"p90\":%d,\"p99\":%d,\"total\":%.10f,\"timeMs\":%.4f,\"pmf\":",
+           r.maxPulls, budget, chance, expected,
+           pullsForConfidence(r.cdf, 0.5), pullsForConfidence(r.cdf, 0.9), pullsForConfidence(r.cdf, 0.99),
+           r.cdf[r.maxPulls], t1 - t0);
+    printArray(r.pmf.data(), (int)r.pmf.size());
+    printf(",\"cdf\":");
+    printArray(r.cdf.data(), (int)r.cdf.size());
+    printf("}\n");
+    return 0;
+}
+
+// ---------------- Module 2: multi banner (DP -> D&C) ----------------
+static int cmdMulti(int argc, char** argv) {
+    int budget = argInt(argc, argv, 2), k = argInt(argc, argv, 3);
+    if (k < 1 || k > 8 || argc < 4 + 3 * k) { fail("usage: multi budget K (copies guarantee pity) x K"); return 1; }
+
+    vector<DPResult> banners(k);
+    vector<double*> pmfs(k);
+    vector<int> lengths(k);
+    for (int i = 0; i < k; i++) {
+        int c = argInt(argc, argv, 4 + 3 * i), g = argInt(argc, argv, 5 + 3 * i), p = argInt(argc, argv, 6 + 3 * i);
+        if (!isValidState(c, g, p)) { fail("invalid banner state"); return 1; }
+        banners[i] = probCalculator(c, g, p);   // Module 1 per banner
+        pmfs[i] = banners[i].pmf.data();
+        lengths[i] = (int)banners[i].pmf.size();
+    }
+
+    double t0 = nowMs();
+    CombinedDistribution d = solve_multi_banner(pmfs.data(), lengths.data(), k, -1); // Module 2
+    double t1 = nowMs();
+
+    int last = d.length - 1;
+    double chance = budget <= 0 ? 0.0 : (budget >= last ? d.cdf[last] : d.cdf[budget]);
+    printf("{\"ok\":true,\"budget\":%d,\"maxPulls\":%d,\"chance\":%.8g,\"p50\":%d,\"p90\":%d,\"p99\":%d,"
+           "\"timeMs\":%.4f,\"cdf\":",
+           budget, last, chance, get_pulls_for_confidence(d, 0.5), get_pulls_for_confidence(d, 0.9),
+           get_pulls_for_confidence(d, 0.99), t1 - t0);
+    printArray(d.cdf, d.length);
+    printf(",\"banners\":[");
+    for (int i = 0; i < k; i++) {
+        printf(i ? ",{" : "{");
+        printf("\"maxPulls\":%d,\"p50\":%d,\"p90\":%d,\"cdf\":", banners[i].maxPulls,
+               pullsForConfidence(banners[i].cdf, 0.5), pullsForConfidence(banners[i].cdf, 0.9));
+        printArray(banners[i].cdf.data(), (int)banners[i].cdf.size());
+        printf("}");
+    }
+    printf("]}\n");
+    free_distribution(d);
+    return 0;
+}
+
+// ---------------- Module 3: live wishes + luck judge ----------------
+static int cmdWish(int argc, char** argv) {
+    if (argc < 10) { fail("usage: wish rng pity guarantee pity4 huntPulls huntG huntP count"); return 1; }
+    WishState s;
+    s.rng = (u32)strtoul(argv[2], 0, 10);
+    s.pity = argInt(argc, argv, 3);
+    s.guarantee = argInt(argc, argv, 4);
+    s.pity4 = argInt(argc, argv, 5);
+    int huntPulls = argInt(argc, argv, 6), huntG = argInt(argc, argv, 7), huntP = argInt(argc, argv, 8);
+    int count = argInt(argc, argv, 9);
+    if (s.pity < 0 || s.pity >= HARD_PITY || (s.guarantee != 0 && s.guarantee != 1) || count < 1 || count > 100) {
+        fail("invalid wish state"); return 1;
+    }
+
+    printf("{\"ok\":true,\"results\":[");
+    for (int i = 0; i < count; i++) {
+        WishResult w = singleWish(s);
+        huntPulls++;
+        printf(i ? ",{" : "{");
+        printf("\"rarity\":%d,\"featured\":%s,\"lost5050\":%s,\"pullNumber\":%d,\"rate\":%.4f",
+               w.rarity, w.featured ? "true" : "false", w.lost5050 ? "true" : "false", w.pullNumber, w.rate);
+        if (w.featured) {
+            // Luck Judge: how lucky was this hunt compared to the exact DP curve?
+            DPResult exact = probCalculator(1, huntG, huntP);
+            LuckReport L = judgeLuck(huntPulls, exact.cdf);
+            printf(",\"luck\":{\"pulls\":%d,\"luckierThan\":%.6f,\"cdfAtPulls\":%.6f,\"median\":%d,\"verdict\":\"%s\",\"cdf\":",
+                   L.pulls, L.luckierThan, L.cdfAtPulls, L.median, L.verdict);
+            printArray(exact.cdf.data(), (int)exact.cdf.size());
+            printf("}");
+            huntPulls = 0;            // a new hunt starts from the state after this pull
+            huntG = s.guarantee;
+            huntP = s.pity;
+        }
+        printf("}");
+    }
+    printf("],\"state\":{\"rng\":%u,\"pity\":%d,\"guarantee\":%d,\"pity4\":%d,\"huntPulls\":%d,\"huntG\":%d,\"huntP\":%d}}\n",
+           s.rng, s.pity, s.guarantee, s.pity4, huntPulls, huntG, huntP);
+    return 0;
+}
+
+// ---------------- Monte-Carlo vs exact DP ----------------
+static int cmdSimulate(int argc, char** argv) {
+    if (argc < 7) { fail("usage: simulate copies guarantee pity trials seed"); return 1; }
+    int copies = argInt(argc, argv, 2), g = argInt(argc, argv, 3), pity = argInt(argc, argv, 4);
+    int trials = argInt(argc, argv, 5);
+    u32 seed = (u32)strtoul(argv[6], 0, 10);
+    if (!isValidState(copies, g, pity) || trials < 1 || trials > 100000) { fail("invalid input"); return 1; }
+
+    DPResult exact = probCalculator(copies, g, pity);
+    double expected = 0.0;
+    for (int n = 0; n <= exact.maxPulls; n++) expected += n * exact.pmf[n];
+
+    double mean = 0.0;
+    double t0 = nowMs();
+    vector<double> emp = simulateHunts(copies, g, pity, trials, seed, exact.maxPulls, mean);
+    double t1 = nowMs();
+
+    double maxGap = 0.0; // biggest distance between the two curves (Kolmogorov-Smirnov style)
+    for (int i = 0; i <= exact.maxPulls; i++) {
+        double gap = emp[i] - exact.cdf[i];
+        if (gap < 0) gap = -gap;
+        if (gap > maxGap) maxGap = gap;
+    }
+    printf("{\"ok\":true,\"trials\":%d,\"meanSim\":%.4f,\"meanExact\":%.4f,\"maxGap\":%.6f,\"timeMs\":%.3f,\"cdf\":",
+           trials, mean, expected, maxGap, t1 - t0);
+    printArray(emp.data(), (int)emp.size());
+    printf("}\n");
+    return 0;
+}
+
+// ---------------- Budget planner (0/1 knapsack branch) ----------------
+static int cmdKnapsack(int argc, char** argv) {
+    int budget = argInt(argc, argv, 2), n = argInt(argc, argv, 3);
+    if (n < 0 || n > 20 || argc < 4 + 3 * n || !isValidInput(n, budget) || budget > 20000) {
+        fail("usage: knapsack budget n (name copies value) x n"); return 1;
+    }
+    vector<Character> chars(n);
+    vector<int> copiesOf(n);
+    for (int i = 0; i < n; i++) {
+        chars[i].name = argv[4 + 3 * i];
+        copiesOf[i] = argInt(argc, argv, 5 + 3 * i);
+        chars[i].value = argInt(argc, argv, 6 + 3 * i);
+        if (copiesOf[i] < MIN_COPIES || copiesOf[i] > MAX_COPIES) { fail("copies must be 1-7"); return 1; }
+        // wish cost = pulls needed for 90% confidence, computed by Module 1
+        chars[i].weight = pullsForConfidence(probCalculator(copiesOf[i], 0, 0).cdf, 0.9);
+        if (!isValidCharacter(chars[i])) { fail("invalid character"); return 1; }
+    }
+    KnapsackResult r = solveKnapsack2D(chars, budget);
+
+    vector<int> picked(n, 0);
+    for (size_t i = 0; i < r.selectedIndices.size(); i++) picked[r.selectedIndices[i]] = 1;
+    printf("{\"ok\":true,\"budget\":%d,\"maxValue\":%d,\"totalWeight\":%d,\"characters\":[", budget, r.maxValue, r.totalWeight);
+    for (int i = 0; i < n; i++) {
+        printf(i ? ",{\"name\":" : "{\"name\":");
+        printString(chars[i].name);
+        printf(",\"copies\":%d,\"cost\":%d,\"value\":%d,\"selected\":%s}", copiesOf[i], chars[i].weight, chars[i].value,
+               picked[i] ? "true" : "false");
+    }
+    printf("]}\n");
+    return 0;
+}
+
+// ---------------- Benchmarks (runtime scaling for N and K) ----------------
+static double* sequentialCombine(double** pmfs, const int* lens, int k, int& outLen) {
+    // naive "one by one" merge, used only to compare against the D&C tree
+    outLen = lens[0];
+    double* acc = new double[outLen];
+    for (int i = 0; i < outLen; i++) acc[i] = pmfs[0][i];
+    for (int b = 1; b < k; b++) {
+        int newLen = 0;
+        double* next = convolve_two(acc, outLen, pmfs[b], lens[b], -1, newLen);
+        delete[] acc;
+        acc = next;
+        outLen = newLen;
+    }
+    return acc;
+}
+
+// the Windows clock is coarse (~1 ms), so repeat the work until at least
+// 50 ms have passed and report the average time of one run
+template <class F> static double averageMs(F work) {
+    int reps = 0;
+    double t0 = nowMs(), elapsed = 0.0;
+    do { work(); reps++; elapsed = nowMs() - t0; } while (elapsed < 50.0 || reps < 3);
+    return elapsed / reps;
+}
+
+static int cmdBench() {
+    printf("{\"ok\":true,\"dp\":[");
+    for (int c = MIN_COPIES; c <= MAX_COPIES; c++) {
+        DPResult r;
+        double ms = averageMs([&]() { r = probCalculator(c, 0, 0); });
+        printf(c > MIN_COPIES ? ",{" : "{");
+        printf("\"copies\":%d,\"n\":%d,\"ms\":%.4f,\"total\":%.10f}", c, r.maxPulls, ms, r.cdf[r.maxPulls]);
+    }
+    printf("],\"dc\":[");
+    DPResult base = probCalculator(1, 0, 0);
+    int ks[6] = {1, 2, 4, 8, 16, 32};
+    for (int idx = 0; idx < 6; idx++) {
+        int k = ks[idx];
+        vector<double*> pmfs(k, base.pmf.data());
+        vector<int> lens(k, (int)base.pmf.size());
+
+        int lenDc = 0;
+        double msDc = averageMs([&]() {
+            CombinedDistribution d = solve_multi_banner(pmfs.data(), lens.data(), k, -1);
+            lenDc = d.length;
+            free_distribution(d);
+        });
+        double msSeq = averageMs([&]() {
+            int l = 0;
+            double* s = sequentialCombine(pmfs.data(), lens.data(), k, l);
+            delete[] s;
+        });
+        printf(idx ? ",{" : "{");
+        printf("\"k\":%d,\"n\":%d,\"msDc\":%.4f,\"msSeq\":%.4f}", k, lenDc - 1, msDc, msSeq);
+    }
+    printf("]}\n");
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc < 2) { fail("no command (dp | multi | wish | simulate | knapsack | bench)"); return 1; }
+    string cmd = argv[1];
+    if (cmd == "dp") return cmdDp(argc, argv);
+    if (cmd == "multi") return cmdMulti(argc, argv);
+    if (cmd == "wish") return cmdWish(argc, argv);
+    if (cmd == "simulate") return cmdSimulate(argc, argv);
+    if (cmd == "knapsack") return cmdKnapsack(argc, argv);
+    if (cmd == "bench") return cmdBench();
+    fail("unknown command");
+    return 1;
+}
