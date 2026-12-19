@@ -6,6 +6,7 @@
 //                sh tests.sh      (Mac/Linux)
 // =====================================================================
 #include <cstdio>
+#include <iostream>
 #include <vector>
 #include "../engine/gacha_rules.hpp"
 #include "../engine/dp-code-algo.h"
@@ -34,6 +35,27 @@ static double sum(const vector<double>& v) {
 static bool nonDecreasing(const double* a, int n) {
     for (int i = 1; i < n; i++) if (a[i] + 1e-15 < a[i - 1]) return false;
     return true;
+}
+
+// Independent reference 1D convolution (does NOT call divide_conquer.cpp)
+static vector<double> refConvolve(const vector<double>& a, const vector<double>& b) {
+    vector<double> out(a.size() + b.size() - 1, 0.0);
+    for (size_t i = 0; i < a.size(); i++)
+        for (size_t j = 0; j < b.size(); j++)
+            out[i + j] += a[i] * b[j];
+    return out;
+}
+
+// Independent analytical PMF for 1 guaranteed 5* from pity 0 (survival product, no DP)
+static vector<double> refGuaranteedPmf() {
+    vector<double> pmf(HARD_PITY + 1, 0.0);
+    double survival = 1.0;
+    for (int t = 1; t <= HARD_PITY; t++) {
+        double r = fiveStarRate(t - 1);
+        pmf[t] = survival * r;
+        survival *= (1.0 - r);
+    }
+    return pmf;
 }
 
 // ---------------------------------------------------------------------
@@ -86,11 +108,29 @@ static void testDP() {
     dpResult c7 = probCalculator(7, 0, 0);
     check(c7.maxPulls == 1260, "C = 7 (max): worst case is 14 * 90 = 1260 pulls");
 
-    // invalid states are rejected
+    // invalid states are rejected (temporarily silence cerr so demo output stays clean)
+    streambuf* oldCerr = cerr.rdbuf(nullptr);
     bool rejects = probCalculator(0, 0, 0).pmf.empty() && probCalculator(8, 0, 0).pmf.empty() &&
                    probCalculator(1, 2, 0).pmf.empty() && probCalculator(1, 0, 90).pmf.empty() &&
                    probCalculator(1, 0, -1).pmf.empty();
+    cerr.rdbuf(oldCerr);
     check(rejects, "invalid states (C=0, C=8, g=2, p=90, p=-1) are rejected");
+
+    // independent cross-check 1: DP (C=1, g=1, p=0) vs analytical survival-product formula
+    vector<double> refG1 = refGuaranteedPmf();
+    bool matchesG1 = (g1.pmf.size() == refG1.size());
+    for (size_t i = 0; matchesG1 && i < refG1.size(); i++)
+        if (!near(g1.pmf[i], refG1[i], 1e-12)) matchesG1 = false;
+    check(matchesG1, "cross-check: DP (g=1) matches independent survival-product model");
+
+    // independent cross-check 2: DP (C=1, g=0, p=0) vs 0.5*P1 + 0.5*(P1 * P1)
+    vector<double> p1p1 = refConvolve(refG1, refG1);
+    bool matchesG0 = (fresh.pmf.size() == p1p1.size());
+    for (size_t i = 0; matchesG0 && i < p1p1.size(); i++) {
+        double expected = 0.5 * (i < refG1.size() ? refG1[i] : 0.0) + 0.5 * p1p1[i];
+        if (!near(fresh.pmf[i], expected, 1e-12)) matchesG0 = false;
+    }
+    check(matchesG0, "cross-check: DP (g=0, 50/50) matches independent 0.5*P1 + 0.5*(P1*P1)");
 
     // percentile queries
     int p50 = pullsForConfidence(fresh, 0.5), p90 = pullsForConfidence(fresh, 0.9), p99 = pullsForConfidence(fresh, 0.99);
@@ -150,6 +190,13 @@ static void testDC() {
     for (int i = 0; commutes && i < all.length; i++) if (!near(all.cdf[i], allRev.cdf[i], 1e-12)) commutes = false;
     check(commutes, "banner order does not change the result");
     free_distribution(allRev);
+
+    // independent cross-check: D&C tree vs separate sequential reference convolution
+    vector<double> ref3 = refConvolve(refConvolve(a.pmf, b.pmf), c.pmf);
+    bool matchesRefDC = (all.length == (int)ref3.size());
+    for (int i = 0; matchesRefDC && i < all.length; i++)
+        if (!near(all.pmf[i], ref3[i], 1e-12)) matchesRefDC = false;
+    check(matchesRefDC, "cross-check: D&C matches independent reference convolution on 3 banners");
 
     // budget truncation
     CombinedDistribution cut = solve_multi_banner(three, threeLen, 3, 100);
@@ -282,6 +329,32 @@ static void testKnapsack() {
     check(!isValidInput(-1, 10) && !isValidInput(2, -5) && isValidInput(0, 0), "input validation");
     Character bad; bad.name = "X"; bad.weight = 0; bad.value = 5;
     check(!isValidCharacter(bad), "a character with cost 0 is rejected");
+
+    // independent cross-check: 2D DP knapsack vs 2^n brute-force subset enumeration
+    const int nBF = 8;
+    int wBF[nBF] = {35, 55, 70, 90, 110, 130, 155, 210};
+    int vBF[nBF] = { 3,  6,  7,  8,  10,  11,  14,  18};
+    vector<Character> items(nBF);
+    for (int i = 0; i < nBF; i++) { items[i].name = "C"; items[i].weight = wBF[i]; items[i].value = vBF[i]; }
+    int caps[4] = {80, 180, 300, 450};
+    bool bruteOk = true;
+    for (int ci = 0; ci < 4; ci++) {
+        int cap = caps[ci], bestVal = 0;
+        for (int mask = 0; mask < (1 << nBF); mask++) {
+            int tw = 0, tv = 0;
+            for (int i = 0; i < nBF; i++) if (mask & (1 << i)) { tw += wBF[i]; tv += vBF[i]; }
+            if (tw <= cap && tv > bestVal) bestVal = tv;
+        }
+        KnapsackResult kr = solveKnapsack2D(items, cap);
+        int checkW = 0, checkV = 0;
+        for (size_t i = 0; i < kr.selectedIndices.size(); i++) {
+            checkW += items[kr.selectedIndices[i]].weight;
+            checkV += items[kr.selectedIndices[i]].value;
+        }
+        if (kr.maxValue != bestVal || checkV != bestVal || checkW != kr.totalWeight || kr.totalWeight > cap)
+            bruteOk = false;
+    }
+    check(bruteOk, "cross-check: knapsack matches 2^n brute force across 4 budgets");
 }
 
 int main() {

@@ -53,7 +53,7 @@ Example: `build\gacha_engine.exe dp 1 0 0 90` returns `{"ok":true,"chance":0.593
 
 ## Run the tests
 
-**Unified QA suite (all modules, 53 checks):** run `tests.bat` (Windows) or `sh tests.sh` (Mac/Linux).
+**Unified QA suite (all modules, 57 checks):** run `tests.bat` (Windows) or `sh tests.sh` (Mac/Linux).
 
 It covers:
 - **Rules**: base rate, soft pity at 74, hard pity at 90.
