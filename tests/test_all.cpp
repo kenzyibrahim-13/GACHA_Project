@@ -195,8 +195,22 @@ static void testDC() {
     vector<double> ref3 = refConvolve(refConvolve(a.pmf, b.pmf), c.pmf);
     bool matchesRefDC = (all.length == (int)ref3.size());
     for (int i = 0; matchesRefDC && i < all.length; i++)
-        if (!near(all.pmf[i], ref3[i], 1e-12)) matchesRefDC = false;
-    check(matchesRefDC, "cross-check: D&C matches independent reference convolution on 3 banners");
+        if (!near(all.pmf[i], ref3[i], 1e-11)) matchesRefDC = false;
+    check(matchesRefDC, "cross-check: D&C+FFT matches independent reference convolution on 3 banners");
+
+    // mixed banner rules: Character Banner (90 pity, 50/50) + Weapon Banner (80 pity, 37.5%)
+    dpResult weap = probCalculator(1, 0, 0, WEAPON_BANNER);
+    check(weap.maxPulls == 160 && near(weap.cdf[160], 1.0, 1e-9) && near(weap.pmf[1], 0.007 * 0.375, 1e-12),
+          "weapon banner DP: maxPulls=160, total=1.0, first pull=0.007*0.375");
+    double* mixed[2] = {a.pmf.data(), weap.pmf.data()};
+    int mixedLen[2] = {(int)a.pmf.size(), (int)weap.pmf.size()};
+    CombinedDistribution mixDist = solve_multi_banner(mixed, mixedLen, 2, -1);
+    vector<double> refMix = refConvolve(a.pmf, weap.pmf);
+    bool mixOk = (mixDist.length == (int)refMix.size());
+    for (int i = 0; mixOk && i < mixDist.length; i++)
+        if (!near(mixDist.pmf[i], refMix[i], 1e-11)) mixOk = false;
+    check(mixOk && mixDist.length - 1 == 340, "mixed Character + Weapon D&C+FFT matches reference (max 340 pulls)");
+    free_distribution(mixDist);
 
     // budget truncation
     CombinedDistribution cut = solve_multi_banner(three, threeLen, 3, 100);

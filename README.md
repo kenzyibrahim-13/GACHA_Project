@@ -34,7 +34,7 @@ Browser (web/)  ──HTTP/JSON──►  server.py  ──runs──►  build/
 
 ```
 gacha_engine dp       <copies> <guarantee> <pity> <budget>
-gacha_engine multi    <budget> <K> [<copies> <guarantee> <pity>] x K
+gacha_engine multi    <budget> <capToBudget> <K> [<type> <copies> <guarantee> <pity>] x K
 gacha_engine wish     <rngState> <pity> <guarantee> <pity4> <huntPulls> <huntG> <huntP> <count>
 gacha_engine simulate <copies> <guarantee> <pity> <trials> <seed>
 gacha_engine knapsack <budget> <n> [<name> <copies> <value>] x n
@@ -53,7 +53,7 @@ Example: `build\gacha_engine.exe dp 1 0 0 90` returns `{"ok":true,"chance":0.593
 
 ## Run the tests
 
-**Unified QA suite (all modules, 57 checks):** run `tests.bat` (Windows) or `sh tests.sh` (Mac/Linux).
+**Unified QA suite (all modules, 59 checks):** run `tests.bat` (Windows) or `sh tests.sh` (Mac/Linux).
 
 It covers:
 - **Rules**: base rate, soft pity at 74, hard pity at 90.
@@ -74,8 +74,8 @@ build/test_randomizer
 |---|---|---|
 | M1 DP | O(N·C·P) | O(C·P) (rolling array) |
 | Percentile query | O(log N) | O(1) |
-| M2 D&C merge of K banners | O(K²·N²) total, depth O(log K) | O(K·N) |
+| M2 D&C + FFT merge of K banners | O(K·N·log(KN)·log K), depth O(log K) | O(K·N) |
 | M3 PRNG / one wish | O(1) | O(1) |
 | Knapsack | O(n·W) | O(n·W) |
 
-> Note: with full-length arrays the D&C tree's top merge alone costs (KN/2)², so the total is Θ(K²N²), the same order as merging one by one (the Benchmarks tab shows this). The roadmap's O(K·N² log K) only holds when every array is capped at a fixed budget length.
+> Note: each pair merge in Module 2 uses a from-scratch iterative Cooley–Tukey Radix-2 FFT in O(L log L), so the D&C recurrence T(K) = 2T(K/2) + O(KN log KN) beats sequential naive O(K²N²) merging by an order of magnitude at large K (visible live in the Benchmarks tab). Separate banners are modeled as independent; banners sharing pity collapse into a single DP run with summed copies.

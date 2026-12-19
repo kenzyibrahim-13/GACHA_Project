@@ -254,7 +254,7 @@ input[type=range] { width: 100%; accent-color: var(--gold); cursor: pointer; }
 
 /* ---------- multi-banner & planner rows ---------- */
 .brow {
-  display: grid; grid-template-columns: 1fr 70px 60px 30px; gap: 8px; align-items: end;
+  display: grid; grid-template-columns: 1fr 90px 58px 56px 26px; gap: 6px; align-items: end;
   background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 12px;
   padding: 10px; margin-bottom: 10px; border-left: 4px solid var(--c, var(--gold));
 }

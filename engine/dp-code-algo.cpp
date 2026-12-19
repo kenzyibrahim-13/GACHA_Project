@@ -34,25 +34,25 @@ and 50/50 guarantee ensures that after pulling a non-target/ standard 5* charact
 the next 5* character you receive will 100% be the target character*/
 
 
-bool validState(int copies, int guarantee, int pity)
-{ return copies >= MIN_COPIES && copies <= MAX_COPIES && (guarantee == 0 || guarantee ==1) && pity>=0 && pity<HARD_PITY ;
+bool validState(int copies, int guarantee, int pity, const BannerRules& rules)
+{ return copies >= MIN_COPIES && copies <= MAX_COPIES && (guarantee == 0 || guarantee == 1) && pity >= 0 && pity < rules.hardPity;
 }
 
 
-dpResult probCalculator (int desiredTargetCopies, int initialGuarantee, int initialPity)
+dpResult probCalculator (int desiredTargetCopies, int initialGuarantee, int initialPity, const BannerRules& rules)
 { dpResult result;
 
-  if(!validState(desiredTargetCopies,initialGuarantee,initialPity))
+  if(!validState(desiredTargetCopies,initialGuarantee,initialPity,rules))
   { cerr << "Invalid initial state.\n";
         return result;
   }
 
 
-  int pullMax = (desiredTargetCopies * 2 - initialGuarantee) * HARD_PITY - initialPity;
+  int pullMax = (desiredTargetCopies * 2 - initialGuarantee) * rules.hardPity - initialPity;
 
   using Matrix3D = vector<vector<vector<double>>> ;
-  Matrix3D probs(desiredTargetCopies+1, vector<vector<double>> (2,vector<double>(HARD_PITY + 1,0.0)));
-  Matrix3D nextProbs(desiredTargetCopies+1, vector<vector<double>> (2, vector<double>(HARD_PITY + 1,0.0)));
+  Matrix3D probs(desiredTargetCopies+1, vector<vector<double>> (2,vector<double>(rules.hardPity + 1,0.0)));
+  Matrix3D nextProbs(desiredTargetCopies+1, vector<vector<double>> (2, vector<double>(rules.hardPity + 1,0.0)));
   probs[0][initialGuarantee][initialPity] = 1.0; //i= targetCopies, j= guarantee (0/1), k= pity
 
   result.maxPulls = pullMax;
@@ -65,8 +65,8 @@ dpResult probCalculator (int desiredTargetCopies, int initialGuarantee, int init
     for (auto& guarantees : copies)
     fill(guarantees.begin(), guarantees.end(), 0.0);
 
-  for(int pity = 0; pity < HARD_PITY ; pity++)
-  { double rate = fiveStarRate(pity);
+  for(int pity = 0; pity < rules.hardPity ; pity++)
+  { double rate = fiveStarRate(pity, rules);
 
   for(int targetCopies = 0 ; targetCopies < desiredTargetCopies ; targetCopies++)
   {for(int guaranteed = 0 ; guaranteed <=1 ; guaranteed++)
@@ -75,8 +75,8 @@ dpResult probCalculator (int desiredTargetCopies, int initialGuarantee, int init
         {continue;}
     nextProbs[targetCopies][guaranteed][pity+1] += currentProb * (1.0-rate) ; //didn't pull a 5*
     if(guaranteed == 0) //guarantee not equal to 1
-    { nextProbs[targetCopies][1][0] += currentProb * rate * (1.0-FEATURED_RATE) ; //lost 50/50, pity resets to 0 and guarantee becomes 1
-      nextProbs[targetCopies+1][0][0] += currentProb * FEATURED_RATE * rate ; // won 50/50, target targetCopies increase by 1,
+    { nextProbs[targetCopies][1][0] += currentProb * rate * (1.0-rules.featuredRate) ; //lost 50/50, pity resets to 0 and guarantee becomes 1
+      nextProbs[targetCopies+1][0][0] += currentProb * rules.featuredRate * rate ; // won 50/50, target targetCopies increase by 1,
                                                                                 // pity resets to 0, and guarantee stays 0
     }
     else { //guarantee already equal to 1
@@ -89,6 +89,10 @@ dpResult probCalculator (int desiredTargetCopies, int initialGuarantee, int init
   result.cdf[pulls] = result.cdf[pulls - 1] + result.pmf[pulls];
     }
     return result;
+}
+
+dpResult probCalculator (int desiredTargetCopies, int initialGuarantee, int initialPity)
+{ return probCalculator(desiredTargetCopies, initialGuarantee, initialPity, CHARACTER_BANNER);
 }
 
 

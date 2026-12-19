@@ -20,16 +20,32 @@ const int    MAX_COPIES     = 7;
 const double FOUR_STAR_RATE = 0.051;
 const int    FOUR_STAR_PITY = 10;
 
-// pity = number of pulls already made since the last 5-star (0..89)
+// Configurable rules for any banner type (Character vs Weapon)
+struct BannerRules {
+    double baseRate;
+    int    softPity;
+    double softPityStep;
+    int    hardPity;
+    double featuredRate;
+};
+
+const BannerRules CHARACTER_BANNER = { BASE_RATE, SOFT_PITY, SOFT_PITY_STEP, HARD_PITY, FEATURED_RATE };
+const BannerRules WEAPON_BANNER    = { 0.007,     63,        0.07,           80,        0.375 };
+
+// pity = number of pulls already made since the last 5-star (0..hardPity-1)
 // returns the chance that the NEXT pull (pull number pity+1) is a 5-star
-inline double fiveStarRate(int pity) {
+inline double fiveStarRate(int pity, const BannerRules& rules) {
     int pullNumber = pity + 1;
-    if (pullNumber >= HARD_PITY) return 1.0;
-    if (pullNumber >= SOFT_PITY) {
-        double rate = BASE_RATE + SOFT_PITY_STEP * (pullNumber - SOFT_PITY + 1);
+    if (pullNumber >= rules.hardPity) return 1.0;
+    if (pullNumber >= rules.softPity) {
+        double rate = rules.baseRate + rules.softPityStep * (pullNumber - rules.softPity + 1);
         return rate > 1.0 ? 1.0 : rate;
     }
-    return BASE_RATE;
+    return rules.baseRate;
+}
+
+inline double fiveStarRate(int pity) {
+    return fiveStarRate(pity, CHARACTER_BANNER);
 }
 
 #endif

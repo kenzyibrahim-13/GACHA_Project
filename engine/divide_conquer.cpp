@@ -1,6 +1,46 @@
 #include "divide_conquer.hpp"
+#include <cmath>
 
-double* convolve_two(const double* pmf_a, int len_a, const double* pmf_b, int len_b, int max_pulls, int& out_len){
+namespace {
+struct Complex { double r, i; };
+
+// From-scratch iterative Cooley-Tukey Radix-2 FFT (no external libraries)
+// Time: O(n log n) where n is a power of 2
+void fft_inplace(Complex* a, int n, bool invert) {
+    // bit-reversal permutation
+    for (int i = 1, j = 0; i < n; ++i) {
+        int bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) { Complex tmp = a[i]; a[i] = a[j]; a[j] = tmp; }
+    }
+    const double PI = 3.14159265358979323846;
+    for (int len = 2; len <= n; len <<= 1) {
+        double ang = 2.0 * PI / len * (invert ? -1.0 : 1.0);
+        double wr_step = std::cos(ang), wi_step = std::sin(ang);
+        for (int i = 0; i < n; i += len) {
+            double wr = 1.0, wi = 0.0;
+            int half = len >> 1;
+            for (int j = 0; j < half; ++j) {
+                Complex u = a[i + j];
+                Complex v = a[i + j + half];
+                double vr = v.r * wr - v.i * wi;
+                double vi = v.r * wi + v.i * wr;
+                a[i + j]        = { u.r + vr, u.i + vi };
+                a[i + j + half] = { u.r - vr, u.i - vi };
+                double nwr = wr * wr_step - wi * wi_step;
+                wi = wr * wi_step + wi * wr_step;
+                wr = nwr;
+            }
+        }
+    }
+    if (invert) {
+        for (int i = 0; i < n; ++i) { a[i].r /= n; a[i].i /= n; }
+    }
+}
+} // namespace
+
+double* convolve_two_naive(const double* pmf_a, int len_a, const double* pmf_b, int len_b, int max_pulls, int& out_len){
     int full_len= len_a+len_b-1; //length of both
     if(max_pulls >= 0 && full_len>max_pulls + 1){ //budget set so we dont waste time calculating pulls the player cant afford
         out_len=max_pulls+1;
@@ -24,6 +64,47 @@ double* convolve_two(const double* pmf_a, int len_a, const double* pmf_b, int le
             result[i + j]+=pmf_a[i]*pmf_b[j];
         }
     }
+    return result;
+}
+
+double* convolve_two(const double* pmf_a, int len_a, const double* pmf_b, int len_b, int max_pulls, int& out_len){
+    int full_len = len_a + len_b - 1;
+    out_len = (max_pulls >= 0 && full_len > max_pulls + 1) ? (max_pulls + 1) : full_len;
+
+    // For small arrays, direct O(n^2) convolution is faster than FFT setup
+    if (len_a < 64 || len_b < 64 || out_len < 64) {
+        return convolve_two_naive(pmf_a, len_a, pmf_b, len_b, max_pulls, out_len);
+    }
+
+    // Only indices < out_len can contribute to the output
+    int use_a = (len_a < out_len) ? len_a : out_len;
+    int use_b = (len_b < out_len) ? len_b : out_len;
+    int need = use_a + use_b - 1;
+    int n = 1;
+    while (n < need) n <<= 1;
+
+    Complex* fa = new Complex[n];
+    Complex* fb = new Complex[n];
+    for (int i = 0; i < n; ++i) {
+        fa[i] = { (i < use_a) ? pmf_a[i] : 0.0, 0.0 };
+        fb[i] = { (i < use_b) ? pmf_b[i] : 0.0, 0.0 };
+    }
+
+    fft_inplace(fa, n, false);
+    fft_inplace(fb, n, false);
+    for (int i = 0; i < n; ++i) {
+        double r = fa[i].r * fb[i].r - fa[i].i * fb[i].i;
+        double im = fa[i].r * fb[i].i + fa[i].i * fb[i].r;
+        fa[i] = { r, im };
+    }
+    fft_inplace(fa, n, true);
+
+    double* result = new double[out_len];
+    for (int i = 0; i < out_len; ++i) {
+        result[i] = (fa[i].r > 0.0) ? fa[i].r : 0.0; // clamp tiny negative floating-point dust
+    }
+    delete[] fa;
+    delete[] fb;
     return result;
 }
 

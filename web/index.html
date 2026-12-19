@@ -174,7 +174,11 @@
             <label>Total wish budget <b id="mBudgetVal">250</b></label>
             <input type="range" id="mBudget" min="0" max="2000" value="250">
           </div>
-          <p class="hint">Each banner's curve comes from the DP (Module 1); they are merged by the Divide &amp; Conquer convolution tree (Module 2).</p>
+          <div class="control toggle-row">
+            <label>Cap convolution to budget (uses max_pulls truncation)</label>
+            <label class="switch"><input type="checkbox" id="mCap"><span></span></label>
+          </div>
+          <p class="hint">Each banner uses its own rules (Character: 90 pity / 50-50, Weapon: 80 pity / 37.5% featured) and is merged as independent banners via the Divide &amp; Conquer FFT tree (Module 2).</p>
         </div>
         <div class="card">
           <div class="result-head">
@@ -189,7 +193,7 @@
               <p class="hint" id="mMeta"></p>
               <div class="badges">
                 <span class="bigo" title="The banners are split in half until one is left, so the tree has log K levels">Recursion depth O(log K)</span>
-                <span class="bigo" title="With full-length arrays the top merge alone costs (KN/2)^2, so the total is Theta(K^2 N^2), the same order as merging one by one. The roadmap's O(K N^2 log K) only holds if arrays are capped at a fixed budget.">Total O(K²·N²)</span>
+                <span class="bigo" title="Each merge uses our from-scratch Cooley-Tukey FFT in O(L log L), giving T(K) = 2T(K/2) + O(KN log KN)">D&amp;C + FFT O(KN·log(KN)·log K)</span>
                 <span class="bigo" title="Binary search on the combined CDF">Percentile O(log KN)</span>
               </div>
             </div>
@@ -246,9 +250,9 @@
           <div id="benchDpTable" class="table"></div>
         </div>
         <div class="card">
-          <h3>Module 2 · Combining K banners <span class="bigo">both about O(K²·N²)</span></h3>
+          <h3>Module 2 · Combining K banners <span class="bigo">D&amp;C+FFT O(KN log KN log K) vs Naive O(K²N²)</span></h3>
           <canvas id="benchDc" class="chart"></canvas>
-          <div class="legend"><span class="lg gold"></span>Divide &amp; Conquer tree <span class="lg cyan"></span>One-by-one merging</div>
+          <div class="legend"><span class="lg gold"></span>Divide &amp; Conquer + FFT <span class="lg cyan"></span>One-by-one naive</div>
           <div id="benchDcTable" class="table"></div>
         </div>
       </div>

@@ -281,8 +281,8 @@ $("mcBtn").onclick = async () => {
 // =====================================================================
 const COLORS = ["#ff6fae", "#5aa9f7", "#5be38b", "#b07cff", "#ff9d3c"];
 let banners = [
-  { name: "Aurora (character)", copies: 1, g: 0, pity: 0 },
-  { name: "Starfall Bow (weapon)", copies: 1, g: 0, pity: 20 }
+  { name: "Aurora (character)", type: "char", copies: 1, g: 0, pity: 0 },
+  { name: "Starfall Bow (weapon)", type: "weapon", copies: 1, g: 0, pity: 20 }
 ];
 let multiReq = 0;
 
@@ -290,8 +290,9 @@ function renderBannerList() {
   $("bannerList").innerHTML = banners.map((b, i) => `
     <div class="brow" style="--c:${COLORS[i]}">
       <div><small>Banner</small><input type="text" data-i="${i}" data-k="name" value="${b.name.replace(/"/g, "&quot;")}"></div>
+      <div><small>Rules</small><select data-i="${i}" data-k="type"><option value="char" ${b.type === "char" ? "selected" : ""}>Char (90)</option><option value="weapon" ${b.type === "weapon" ? "selected" : ""}>Weapon (80)</option></select></div>
       <div><small>Copies</small><select data-i="${i}" data-k="copies">${[1, 2, 3, 4, 5, 6, 7].map(c => `<option ${c === b.copies ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-      <div><small>Pity</small><input type="number" min="0" max="89" data-i="${i}" data-k="pity" value="${b.pity}"></div>
+      <div><small>Pity</small><input type="number" min="0" max="${b.type === "weapon" ? 79 : 89}" data-i="${i}" data-k="pity" value="${b.pity}"></div>
       <button class="del" data-del="${i}" title="Remove">✕</button>
       <label class="gcheck"><input type="checkbox" data-i="${i}" data-k="g" ${b.g ? "checked" : ""}> guaranteed next 5★</label>
     </div>`).join("");
@@ -301,8 +302,17 @@ $("bannerList").addEventListener("input", e => {
   const i = e.target.dataset.i, k = e.target.dataset.k;
   if (i === undefined) return;
   if (k === "name") banners[i].name = e.target.value;
+  else if (k === "type") {
+    banners[i].type = e.target.value;
+    const maxP = banners[i].type === "weapon" ? 79 : 89;
+    if (banners[i].pity > maxP) banners[i].pity = maxP;
+    renderBannerList();
+  }
   else if (k === "g") banners[i].g = e.target.checked ? 1 : 0;
-  else banners[i][k] = Math.max(0, Math.min(k === "pity" ? 89 : 7, parseInt(e.target.value) || 0));
+  else {
+    const maxP = banners[i].type === "weapon" ? 79 : 89;
+    banners[i][k] = Math.max(0, Math.min(k === "pity" ? maxP : 7, parseInt(e.target.value) || 0));
+  }
   if (k === "name") drawMulti(); else updateMultiSoon();
 });
 $("bannerList").addEventListener("click", e => {
@@ -313,26 +323,27 @@ $("bannerList").addEventListener("click", e => {
 });
 $("addBanner").onclick = () => {
   if (banners.length >= 5) return toast("Up to 5 banners");
-  banners.push({ name: `Banner ${banners.length + 1}`, copies: 1, g: 0, pity: 0 });
+  banners.push({ name: `Banner ${banners.length + 1}`, type: "char", copies: 1, g: 0, pity: 0 });
   renderBannerList(); updateMulti();
 };
 
 let multiData = null;
 async function updateMulti() {
   const budget = +$("mBudget").value;
+  const cap = $("mCap").checked ? 1 : 0;
   $("mBudgetVal").textContent = budget;
-  const args = [budget, banners.length];
-  banners.forEach(b => args.push(Math.max(1, b.copies), b.g, b.pity));
+  const args = [budget, cap, banners.length];
+  banners.forEach(b => args.push(b.type || "char", Math.max(1, b.copies), b.g, b.pity));
   const id = ++multiReq;
   try {
     const r = await api("multi", args);
     if (id !== multiReq) return;
     multiData = r;
     setRing("mRing", "mChance", r.chance);
-    $("mP50").textContent = r.p50;
-    $("mP90").textContent = r.p90;
-    $("mP99").textContent = r.p99;
-    $("mMeta").textContent = `${banners.length} banner(s) · worst case ${r.maxPulls} pulls · D&C merge in ${r.timeMs.toFixed(2)} ms`;
+    $("mP50").textContent = r.p50 < 0 ? "—" : r.p50;
+    $("mP90").textContent = r.p90 < 0 ? "—" : r.p90;
+    $("mP99").textContent = r.p99 < 0 ? "—" : r.p99;
+    $("mMeta").textContent = `${banners.length} banner(s) · ${r.capped ? `truncated at ${r.maxPulls}` : `worst case ${r.maxPulls}`} pulls · D&C+FFT in ${r.timeMs.toFixed(2)} ms`;
     drawMulti();
   } catch (e) { toast("⚠️ " + e.message); }
 }
@@ -353,19 +364,20 @@ function drawMulti() {
 
 const updateMultiSoon = debounce(updateMulti);
 $("mBudget").addEventListener("input", updateMultiSoon);
+$("mCap").addEventListener("input", updateMulti);
 renderBannerList();
 
 const MULTI_PRESETS = {
   charWeapon: { budget: 250, list: [
-    { name: "Aurora (character)", copies: 1, g: 0, pity: 0 },
-    { name: "Starfall Bow (weapon)", copies: 1, g: 0, pity: 20 }] },
+    { name: "Aurora (character)", type: "char", copies: 1, g: 0, pity: 0 },
+    { name: "Starfall Bow (weapon)", type: "weapon", copies: 1, g: 0, pity: 20 }] },
   twoChars: { budget: 400, list: [
-    { name: "Aurora (character)", copies: 1, g: 0, pity: 0 },
-    { name: "Kael (character)", copies: 1, g: 1, pity: 10 },
-    { name: "Starfall Bow (weapon)", copies: 1, g: 0, pity: 0 }] },
+    { name: "Aurora (character)", type: "char", copies: 1, g: 0, pity: 0 },
+    { name: "Kael (character)", type: "char", copies: 1, g: 1, pity: 10 },
+    { name: "Starfall Bow (weapon)", type: "weapon", copies: 1, g: 0, pity: 0 }] },
   whale: { budget: 700, list: [
-    { name: "Aurora C2 (3 copies)", copies: 3, g: 0, pity: 0 },
-    { name: "Starfall Bow (weapon)", copies: 1, g: 0, pity: 0 }] }
+    { name: "Aurora C2 (3 copies)", type: "char", copies: 3, g: 0, pity: 0 },
+    { name: "Starfall Bow (weapon)", type: "weapon", copies: 1, g: 0, pity: 0 }] }
 };
 document.querySelectorAll("[data-multi]").forEach(btn => btn.addEventListener("click", () => {
   const p = MULTI_PRESETS[btn.dataset.multi];

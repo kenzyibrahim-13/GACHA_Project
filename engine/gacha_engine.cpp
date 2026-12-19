@@ -4,7 +4,7 @@
 // and prints JSON, so the web dashboard can talk to the C++ code.
 //
 //   gacha_engine dp       <copies> <guarantee> <pity> <budget>
-//   gacha_engine multi    <budget> <K> [<copies> <guarantee> <pity>] x K
+//   gacha_engine multi    <budget> <capToBudget> <K> [<type> <copies> <guarantee> <pity>] x K
 //   gacha_engine wish     <rng> <pity> <guarantee> <pity4> <huntPulls> <huntG> <huntP> <count>
 //   gacha_engine simulate <copies> <guarantee> <pity> <trials> <seed>
 //   gacha_engine knapsack <budget> <n> [<name> <copies> <value>] x n
@@ -76,32 +76,37 @@ static int cmdDp(int argc, char** argv) {
     return 0;
 }
 
-// ---------------- Module 2: multi banner (DP -> D&C) ----------------
+// ---------------- Module 2: multi banner (DP -> D&C + FFT) ----------------
 static int cmdMulti(int argc, char** argv) {
-    int budget = argInt(argc, argv, 2), k = argInt(argc, argv, 3);
-    if (k < 1 || k > 8 || argc < 4 + 3 * k) { fail("usage: multi budget K (copies guarantee pity) x K"); return 1; }
+    int budget = argInt(argc, argv, 2);
+    int capToBudget = argInt(argc, argv, 3);
+    int k = argInt(argc, argv, 4);
+    if (k < 1 || k > 8 || argc < 5 + 4 * k) { fail("usage: multi budget capToBudget K (type copies guarantee pity) x K"); return 1; }
 
     vector<dpResult> banners(k);
     vector<double*> pmfs(k);
     vector<int> lengths(k);
     for (int i = 0; i < k; i++) {
-        int c = argInt(argc, argv, 4 + 3 * i), g = argInt(argc, argv, 5 + 3 * i), p = argInt(argc, argv, 6 + 3 * i);
-        if (!validState(c, g, p)) { fail("invalid banner state"); return 1; }
-        banners[i] = probCalculator(c, g, p);   // Module 1 per banner
+        string type = argv[5 + 4 * i];
+        int c = argInt(argc, argv, 6 + 4 * i), g = argInt(argc, argv, 7 + 4 * i), p = argInt(argc, argv, 8 + 4 * i);
+        const BannerRules& rules = (type == "weapon") ? WEAPON_BANNER : CHARACTER_BANNER;
+        if (!validState(c, g, p, rules)) { fail("invalid banner state"); return 1; }
+        banners[i] = probCalculator(c, g, p, rules);   // Module 1 per banner
         pmfs[i] = banners[i].pmf.data();
         lengths[i] = (int)banners[i].pmf.size();
     }
 
+    int maxPullsArg = (capToBudget && budget >= 0) ? budget : -1;
     double t0 = nowMs();
-    CombinedDistribution d = solve_multi_banner(pmfs.data(), lengths.data(), k, -1); // Module 2
+    CombinedDistribution d = solve_multi_banner(pmfs.data(), lengths.data(), k, maxPullsArg); // Module 2
     double t1 = nowMs();
 
     int last = d.length - 1;
-    double chance = budget <= 0 ? 0.0 : (budget >= last ? d.cdf[last] : d.cdf[budget]);
-    printf("{\"ok\":true,\"budget\":%d,\"maxPulls\":%d,\"chance\":%.8g,\"p50\":%d,\"p90\":%d,\"p99\":%d,"
+    double chance = (budget <= 0 || last < 0) ? 0.0 : (budget >= last ? d.cdf[last] : d.cdf[budget]);
+    printf("{\"ok\":true,\"budget\":%d,\"capped\":%s,\"maxPulls\":%d,\"chance\":%.8g,\"p50\":%d,\"p90\":%d,\"p99\":%d,"
            "\"timeMs\":%.4f,\"cdf\":",
-           budget, last, chance, get_pulls_for_confidence(d, 0.5), get_pulls_for_confidence(d, 0.9),
-           get_pulls_for_confidence(d, 0.99), t1 - t0);
+           budget, capToBudget ? "true" : "false", last, chance, get_pulls_for_confidence(d, 0.5),
+           get_pulls_for_confidence(d, 0.9), get_pulls_for_confidence(d, 0.99), t1 - t0);
     printArray(d.cdf, d.length);
     printf(",\"banners\":[");
     for (int i = 0; i < k; i++) {
@@ -220,13 +225,13 @@ static int cmdKnapsack(int argc, char** argv) {
 
 // ---------------- Benchmarks (runtime scaling for N and K) ----------------
 static double* sequentialCombine(double** pmfs, const int* lens, int k, int& outLen) {
-    // naive "one by one" merge, used only to compare against the D&C tree
+    // naive "one by one" O(K^2 N^2) merge, used to compare against the D&C + FFT tree
     outLen = lens[0];
     double* acc = new double[outLen];
     for (int i = 0; i < outLen; i++) acc[i] = pmfs[0][i];
     for (int b = 1; b < k; b++) {
         int newLen = 0;
-        double* next = convolve_two(acc, outLen, pmfs[b], lens[b], -1, newLen);
+        double* next = convolve_two_naive(acc, outLen, pmfs[b], lens[b], -1, newLen);
         delete[] acc;
         acc = next;
         outLen = newLen;
