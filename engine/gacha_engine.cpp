@@ -100,6 +100,7 @@ static int cmdMulti(int argc, char** argv) {
     double t0 = nowMs();
     CombinedDistribution d = solve_multi_banner(pmfs.data(), lengths.data(), k, maxPullsArg); // Module 2
     double t1 = nowMs();
+    if (d.length <= 0) { fail("could not combine banners (empty distribution)"); return 1; }
 
     int last = d.length - 1;
     double chance = (budget <= 0 || last < 0) ? 0.0 : (budget >= last ? d.cdf[last] : d.cdf[budget]);
@@ -210,14 +211,65 @@ static int cmdKnapsack(int argc, char** argv) {
     }
     KnapsackResult r = solveKnapsack2D(chars, budget);
 
+    // ---- Refinement with Module 2 -------------------------------------------------------------
+    // The knapsack uses each character's stand-alone "90% sure" cost and ADDS them up. But the 90% cost of
+    // several independent hunts together is smaller than the sum of the separate 90% costs (bad luck on one
+    // banner is offset by good luck on another). So we (1) measure the TRUE chance of the chosen set with the
+    // D&C module, and (2) try to add skipped characters (highest value first) while that true chance stays >= 90%.
+    const double TARGET = 0.9;
+    vector<dpResult> dps(n);                       // exact distribution per character (Module 1)
+    for (int i = 0; i < n; i++) dps[i] = probCalculator(copiesOf[i], 0, 0);
+
     vector<int> picked(n, 0);
     for (size_t i = 0; i < r.selectedIndices.size(); i++) picked[r.selectedIndices[i]] = 1;
-    printf("{\"ok\":true,\"budget\":%d,\"maxValue\":%d,\"totalWeight\":%d,\"characters\":[", budget, r.maxValue, r.totalWeight);
+    vector<int> upgraded(n, 0);
+
+    // true chance of getting EVERY character in `set` within the budget, and their combined 90% cost
+    auto evalSet = [&](const vector<int>& set, int& cost90) -> double {
+        vector<double*> pm; vector<int> ln;
+        for (int i = 0; i < n; i++)
+            if (set[i]) { pm.push_back(dps[i].pmf.data()); ln.push_back((int)dps[i].pmf.size()); }
+        if (pm.empty()) { cost90 = 0; return 1.0; }
+        CombinedDistribution d = solve_multi_banner(pm.data(), ln.data(), (int)pm.size(), -1);   // Module 2
+        double chance = 0.0;
+        cost90 = -1;
+        if (d.length > 0) {
+            int last = d.length - 1;
+            chance = (budget <= 0) ? 0.0 : (budget >= last ? d.cdf[last] : d.cdf[budget]);
+            cost90 = get_pulls_for_confidence(d, TARGET);
+        }
+        free_distribution(d);
+        return chance;
+    };
+
+    vector<int> tried(n, 0);
+    for (;;) {                                     // one pass in value order is enough: adding members only lowers the chance
+        int best = -1;
+        for (int i = 0; i < n; i++) {
+            if (picked[i] || tried[i] || chars[i].value <= 0) continue;
+            if (best < 0 || chars[i].value > chars[best].value ||
+                (chars[i].value == chars[best].value && chars[i].weight < chars[best].weight)) best = i;
+        }
+        if (best < 0) break;
+        tried[best] = 1;
+        vector<int> trial = picked;
+        trial[best] = 1;
+        int c90 = 0;
+        if (evalSet(trial, c90) >= TARGET - 1e-9) { picked = trial; upgraded[best] = 1; }
+    }
+
+    int cost90 = 0, totalValue = 0, naiveWeight = 0;
+    double chance = evalSet(picked, cost90);
+    for (int i = 0; i < n; i++) if (picked[i]) { totalValue += chars[i].value; naiveWeight += chars[i].weight; }
+    int used = (cost90 >= 0) ? cost90 : naiveWeight;   // pulls needed for 90% confidence on the whole plan
+
+    printf("{\"ok\":true,\"budget\":%d,\"maxValue\":%d,\"totalWeight\":%d,\"chance\":%.6f,\"naiveWeight\":%d,\"characters\":[",
+           budget, totalValue, used, chance, naiveWeight);
     for (int i = 0; i < n; i++) {
         printf(i ? ",{\"name\":" : "{\"name\":");
         printString(chars[i].name);
-        printf(",\"copies\":%d,\"cost\":%d,\"value\":%d,\"selected\":%s}", copiesOf[i], chars[i].weight, chars[i].value,
-               picked[i] ? "true" : "false");
+        printf(",\"copies\":%d,\"cost\":%d,\"value\":%d,\"selected\":%s,\"upgraded\":%s}", copiesOf[i], chars[i].weight, chars[i].value,
+               picked[i] ? "true" : "false", upgraded[i] ? "true" : "false");
     }
     printf("]}\n");
     return 0;

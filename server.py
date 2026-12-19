@@ -10,7 +10,7 @@ import os
 import subprocess
 import sys
 import webbrowser
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -33,10 +33,18 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(length) or b"{}")
             args = [str(a) for a in body.get("args", [])]
             out = subprocess.run([ENGINE, cmd] + args, capture_output=True, text=True, timeout=30)
-            self.reply(200, json.loads(out.stdout))
+            try:
+                data = json.loads(out.stdout)
+            except ValueError:
+                # Engine printed nothing / not JSON: show WHY instead of "Expecting value".
+                msg = "engine returned no valid JSON (exit code %s). stderr: %s" % (
+                    out.returncode, (out.stderr or "").strip()[:300] or "<empty>")
+                print("[server] " + cmd + " " + " ".join(args) + "\n         " + msg)
+                return self.reply(500, {"ok": False, "error": msg + " -- rebuild with build.bat / build.sh"})
+            self.reply(200, data)
         except FileNotFoundError:
             self.reply(500, {"ok": False, "error": "engine not built - run build.bat / build.sh first"})
-        except Exception as e:  # bad JSON, timeout, ...
+        except Exception as e:  # bad request body, timeout, ...
             self.reply(500, {"ok": False, "error": str(e)})
 
     def reply(self, status, data):
@@ -55,8 +63,15 @@ if __name__ == "__main__":
     if not os.path.exists(ENGINE):
         print("Engine not found at", ENGINE, "- run build.bat (Windows) or ./build.sh (Mac/Linux) first.")
         sys.exit(1)
-    url = f"http://localhost:{PORT}"
+    newest_src = max(os.path.getmtime(os.path.join(ROOT, "engine", f)) for f in os.listdir(os.path.join(ROOT, "engine")))
+    if os.path.getmtime(ENGINE) < newest_src:
+        print("WARNING: engine is OLDER than the C++ sources - rebuild (build.bat / build.sh) or the UI will misbehave.")
+    url = f"http://127.0.0.1:{PORT}"
     print(f"GACHA-OPT running at {url}  (Ctrl+C to stop)")
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)
-    HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    try:
+        ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    except OSError:
+        print(f"Port {PORT} is busy - an old server.py is probably still running. Close it and try again.")
+        sys.exit(1)

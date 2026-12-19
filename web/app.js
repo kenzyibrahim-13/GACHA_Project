@@ -438,11 +438,15 @@ async function updatePlan() {
     $("pValue").textContent = r.maxValue;
     $("pUsed").textContent = r.totalWeight;
     $("pLeft").textContent = budget - r.totalWeight;
-    $("planResult").innerHTML = r.characters.map(c => `
+    const planNote = r.characters.some(c => c.selected)
+      ? `<p class="hint">Chance of getting <b>everything selected</b> within ${budget} wishes: <b>${(r.chance * 100).toFixed(1)}%</b>` +
+        (r.naiveWeight > r.totalWeight ? ` · combined odds need only ~${r.totalWeight} wishes, not the ${r.naiveWeight} you get by adding separate costs` : "") + `</p>`
+      : "";
+    $("planResult").innerHTML = planNote + r.characters.map(c => `
       <div class="pcard ${c.selected ? "sel" : ""}">
         <div><b>${c.name.replace(/</g, "&lt;")}</b> <small>· ${c.copies} cop${c.copies > 1 ? "ies" : "y"} · value ${c.value}</small><br>
         <small>needs ~${c.cost} wishes to be 90% sure</small></div>
-        <span class="pick">${c.selected ? "✔ Go for it" : "Skip"}</span>
+        <span class="pick">${c.selected ? (c.upgraded ? "✔ Fits (combined odds)" : "✔ Go for it") : "Skip"}</span>
       </div>`).join("") || '<p class="placeholder">Add characters to plan.</p>';
   } catch (e) { toast("⚠️ " + e.message); }
 }

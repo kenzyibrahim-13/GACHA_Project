@@ -41,6 +41,10 @@ void fft_inplace(Complex* a, int n, bool invert) {
 } // namespace
 
 double* convolve_two_naive(const double* pmf_a, int len_a, const double* pmf_b, int len_b, int max_pulls, int& out_len){
+    if (pmf_a == nullptr || pmf_b == nullptr || len_a <= 0 || len_b <= 0 || len_a > 100000000 || len_b > 100000000) {
+        out_len = 0;   // invalid input: not a distribution
+        return nullptr;
+    }
     int full_len= len_a+len_b-1; //length of both
     if(max_pulls >= 0 && full_len>max_pulls + 1){ //budget set so we dont waste time calculating pulls the player cant afford
         out_len=max_pulls+1;
@@ -68,6 +72,12 @@ double* convolve_two_naive(const double* pmf_a, int len_a, const double* pmf_b, 
 }
 
 double* convolve_two(const double* pmf_a, int len_a, const double* pmf_b, int len_b, int max_pulls, int& out_len){
+    // Input validation: an empty / null / negative-length array is not a distribution.
+    // (Before this guard: len 0 gave a bogus array, a negative length crashed with bad_array_new_length.)
+    if (pmf_a == nullptr || pmf_b == nullptr || len_a <= 0 || len_b <= 0 || len_a > 100000000 || len_b > 100000000) {
+        out_len = 0;
+        return nullptr;
+    }
     int full_len = len_a + len_b - 1;
     out_len = (max_pulls >= 0 && full_len > max_pulls + 1) ? (max_pulls + 1) : full_len;
 
@@ -99,9 +109,20 @@ double* convolve_two(const double* pmf_a, int len_a, const double* pmf_b, int le
     }
     fft_inplace(fa, n, true);
 
+    // The exact support of a convolution is [first_a + first_b, last_a + last_b], where first/last are
+    // the first/last non-zero entries of the inputs. FFT rounding leaves ~1e-17 noise outside it,
+    // so we clear it: the result then has exact zeros before the earliest possible finish (e.g. cdf[0] == 0).
+    int first_a = 0, last_a = use_a - 1, first_b = 0, last_b = use_b - 1;
+    while (first_a < use_a && pmf_a[first_a] == 0.0) ++first_a;
+    while (first_b < use_b && pmf_b[first_b] == 0.0) ++first_b;
+    while (last_a >= 0 && pmf_a[last_a] == 0.0) --last_a;
+    while (last_b >= 0 && pmf_b[last_b] == 0.0) --last_b;
+    int lo = first_a + first_b, hi = last_a + last_b;
+
     double* result = new double[out_len];
     for (int i = 0; i < out_len; ++i) {
-        result[i] = (fa[i].r > 0.0) ? fa[i].r : 0.0; // clamp tiny negative floating-point dust
+        bool inside = (i >= lo && i <= hi);
+        result[i] = (inside && fa[i].r > 0.0) ? fa[i].r : 0.0; // also clamps tiny negative dust
     }
     delete[] fa;
     delete[] fb;
@@ -116,6 +137,8 @@ double* combine_banners_dc(double** banner_pmfs, const int* lengths, int left, i
     //if we returned the original pointer directly, delete[] would destroy member 1's original data
     if(left == right){
         int src_len=lengths[left];
+        if(banner_pmfs[left] == nullptr || src_len <= 0){ out_len = 0; return nullptr; } // invalid banner
+
         out_len=(max_pulls>=0 && src_len>max_pulls + 1)?(max_pulls+1):src_len;
         double* copy=new double[out_len];
         for(int i=0; i<out_len; ++i){
@@ -136,7 +159,11 @@ double* combine_banners_dc(double** banner_pmfs, const int* lengths, int left, i
     //combine
     //calls convolve_two to merge left_pmf and right_pmf into merged
     //then delete[] on left_pmf and right_pmf to avoid memory leak
-    double* merged =convolve_two(left_pmf, left_len, right_pmf, right_len, max_pulls, out_len);
+    double* merged = nullptr;
+    if (left_pmf != nullptr && right_pmf != nullptr)
+        merged = convolve_two(left_pmf, left_len, right_pmf, right_len, max_pulls, out_len);
+    else
+        out_len = 0;
     delete[] left_pmf;
     delete[] right_pmf;
     return merged;
@@ -152,8 +179,13 @@ CombinedDistribution solve_multi_banner(double** banner_pmfs, const int* lengths
         return dist;
     }
 
+    for(int i = 0; i < k; ++i){ // every banner must be a real, non-empty distribution
+        if(banner_pmfs[i] == nullptr || lengths[i] <= 0) return dist;
+    }
+
     int out_len = 0;
     dist.pmf = combine_banners_dc(banner_pmfs, lengths, 0, k - 1, max_pulls, out_len);
+    if(dist.pmf == nullptr || out_len <= 0){ dist.pmf = nullptr; dist.length = 0; return dist; }
     dist.length = out_len;
 
     //build cumulative distribution function (cdf)

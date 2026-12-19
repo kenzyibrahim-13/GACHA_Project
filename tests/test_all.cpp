@@ -163,6 +163,39 @@ static void testDC() {
     CombinedDistribution empty = solve_multi_banner(nullptr, nullptr, 0, -1);
     check(empty.length == 0 && empty.cdf == nullptr, "K = 0 returns an empty distribution");
 
+    // invalid banners must be rejected cleanly (these used to give a wrong answer, crash, or segfault)
+    {
+        double ok[3] = {0.0, 0.5, 0.5};
+        double* zeroP[2] = {ok, ok};  int zeroL[2] = {3, 0};
+        CombinedDistribution z = solve_multi_banner(zeroP, zeroL, 2, -1);
+        check(z.length == 0 && z.pmf == nullptr && z.cdf == nullptr, "zero-length banner is rejected (empty result)");
+        int negL[2] = {3, -5};
+        CombinedDistribution ng = solve_multi_banner(zeroP, negL, 2, -1);
+        check(ng.length == 0 && ng.pmf == nullptr, "negative-length banner is rejected (no crash)");
+        double* nullP[2] = {ok, nullptr};  int nL[2] = {3, 3};
+        CombinedDistribution nu = solve_multi_banner(nullP, nL, 2, -1);
+        check(nu.length == 0 && nu.pmf == nullptr, "null banner pointer is rejected (no segfault)");
+        int ol = -1;
+        check(convolve_two(ok, 0, ok, 3, -1, ol) == nullptr && ol == 0, "convolve_two rejects an empty array");
+        check(convolve_two_naive(nullptr, 3, ok, 3, -1, ol) == nullptr && ol == 0, "convolve_two_naive rejects null");
+        int bothL[2] = {3, 3};
+        CombinedDistribution one = solve_multi_banner(zeroP, bothL, 2, 0);
+        check(one.length == 1 && near(one.pmf[0], 0.0), "budget = 0 gives a single-entry distribution");
+        free_distribution(one);
+    }
+
+    // FFT path must keep the exact support: no probability before the earliest possible finish
+    {
+        dpResult w1 = probCalculator(1, 1, 0), w2 = probCalculator(1, 1, 0);   // guaranteed: earliest finish = 1 pull each
+        double* ps[2] = {w1.pmf.data(), w2.pmf.data()};  int ls[2] = {(int)w1.pmf.size(), (int)w2.pmf.size()};
+        CombinedDistribution f = solve_multi_banner(ps, ls, 2, -1);
+        bool exactZeros = true;
+        for (int i = 0; i < 2; i++) if (f.cdf[i] != 0.0) exactZeros = false;   // nothing can finish in < 2 pulls
+        check(f.length > 64 && exactZeros, "FFT merge: cdf is exactly 0 before the earliest possible finish");
+        check(near(f.cdf[f.length - 1], 1.0, 1e-9) && nonDecreasing(f.cdf, f.length), "FFT merge: total = 1 and cdf non-decreasing");
+        free_distribution(f);
+    }
+
     // K = 1 returns the same curve as the DP
     dpResult a = probCalculator(1, 0, 0);
     double* one[1] = {a.pmf.data()};
