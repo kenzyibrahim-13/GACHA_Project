@@ -1,8 +1,8 @@
 // Standalone tests for Module 3 (randomizer). Build:
-//   g++ -std=c++11 -O2 -static -o build/test_randomizer tests/test_randomizer.cpp engine/randomizer.cpp engine/dp_calculator.cpp
+//   g++ -std=c++11 -O2 -static -o build/test_randomizer tests/test_randomizer.cpp engine/randomizer.cpp engine/dp-code-algo.cpp
 #include <cstdio>
 #include "../engine/randomizer.hpp"
-#include "../engine/dp_calculator.hpp"
+#include "../engine/dp-code-algo.h"
 #include "../engine/gacha_rules.hpp"
 
 static int failures = 0;
@@ -45,7 +45,7 @@ int main() {
     check(worst <= 9, "4-star guaranteed within 10 pulls");
 
     // 6. Monte-Carlo agrees with the exact DP (max CDF gap < 2%)
-    DPResult exact = probCalculator(1, 0, 0);
+    dpResult exact = probCalculator(1, 0, 0);
     double mean = 0;
     std::vector<double> emp = simulateHunts(1, 0, 0, 20000, 31337u, exact.maxPulls, mean);
     double gap = 0;

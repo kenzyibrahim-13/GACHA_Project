@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <vector>
 #include "../engine/gacha_rules.hpp"
-#include "../engine/dp_calculator.hpp"
+#include "../engine/dp-code-algo.h"
 #include "../engine/divide_conquer.hpp"
 #include "../engine/randomizer.hpp"
 #include "../engine/knapsack.hpp"
@@ -60,30 +60,30 @@ static void testDP() {
     bool allSumToOne = true;
     for (int c = MIN_COPIES; c <= MAX_COPIES; c++)
         for (int g = 0; g <= 1; g++) {
-            DPResult r = probCalculator(c, g, 0);
+            dpResult r = probCalculator(c, g, 0);
             if (!near(sum(r.pmf), 1.0, 1e-9) || !near(r.cdf[r.maxPulls], 1.0, 1e-9)) allSumToOne = false;
         }
     check(allSumToOne, "total probability = 1.000000 for C = 1..7, g = 0/1");
 
-    DPResult fresh = probCalculator(1, 0, 0);
+    dpResult fresh = probCalculator(1, 0, 0);
     check(fresh.maxPulls == 180, "worst case for 1 copy (no guarantee) = 180 pulls");
     check(near(fresh.cdf[0], 0.0), "edge N = 0: chance of success is 0");
     check(near(fresh.pmf[1], 0.003), "first pull: 0.6% * 50% = 0.3%");
     check(nonDecreasing(fresh.cdf.data(), (int)fresh.cdf.size()), "CDF never decreases");
 
     // edge p = 89 + guaranteed = 1 -> next pull is the featured 5* for sure
-    DPResult sure = probCalculator(1, 1, 89);
+    dpResult sure = probCalculator(1, 1, 89);
     check(sure.maxPulls == 1 && near(sure.cdf[1], 1.0), "edge p = 89, guaranteed = 1: success on the very next pull");
 
     // edge p = 89, no guarantee -> 50% on next pull
-    DPResult half = probCalculator(1, 0, 89);
+    dpResult half = probCalculator(1, 0, 89);
     check(near(half.pmf[1], 0.5), "edge p = 89, guaranteed = 0: exactly 50% on the next pull");
 
     // guarantee halves the worst case
-    DPResult g1 = probCalculator(1, 1, 0);
+    dpResult g1 = probCalculator(1, 1, 0);
     check(g1.maxPulls == 90, "guaranteed = 1: worst case is 90 pulls");
 
-    DPResult c7 = probCalculator(7, 0, 0);
+    dpResult c7 = probCalculator(7, 0, 0);
     check(c7.maxPulls == 1260, "C = 7 (max): worst case is 14 * 90 = 1260 pulls");
 
     // invalid states are rejected
@@ -93,14 +93,15 @@ static void testDP() {
     check(rejects, "invalid states (C=0, C=8, g=2, p=90, p=-1) are rejected");
 
     // percentile queries
-    int p50 = pullsForConfidence(fresh.cdf, 0.5), p90 = pullsForConfidence(fresh.cdf, 0.9), p99 = pullsForConfidence(fresh.cdf, 0.99);
+    int p50 = pullsForConfidence(fresh, 0.5), p90 = pullsForConfidence(fresh, 0.9), p99 = pullsForConfidence(fresh, 0.99);
     check(p50 > 0 && p50 < p90 && p90 < p99 && p99 <= 180, "percentiles ordered: 50% < 90% < 99% <= worst case");
     check(fresh.cdf[p90] >= 0.9 && fresh.cdf[p90 - 1] < 0.9, "90% query returns the SMALLEST pull count reaching 90%");
-    check(pullsForConfidence(fresh.cdf, 0.0) == 0, "0% confidence needs 0 pulls");
-    int p100 = pullsForConfidence(fresh.cdf, 1.0);
+    check(pullsForConfidence(fresh, 0.0) == 0, "0% confidence needs 0 pulls");
+    int p100 = pullsForConfidence(fresh, 1.0);
     // the last few pulls before 180 have a chance below 1e-12 (the tolerance), so 100% is reached slightly earlier
     check(p100 > p99 && p100 <= 180 && fresh.cdf[p100] >= 1.0 - 1e-12, "100% confidence is reached by the worst case");
-    check(pullsForConfidence(vector<double>(), 0.5) == -1, "empty CDF returns -1");
+    dpResult emptyDp;
+    check(pullsForConfidence(emptyDp, 0.5) == -1, "empty CDF returns -1");
 }
 
 // ---------------------------------------------------------------------
@@ -123,7 +124,7 @@ static void testDC() {
     check(empty.length == 0 && empty.cdf == nullptr, "K = 0 returns an empty distribution");
 
     // K = 1 returns the same curve as the DP
-    DPResult a = probCalculator(1, 0, 0);
+    dpResult a = probCalculator(1, 0, 0);
     double* one[1] = {a.pmf.data()};
     int oneLen[1] = {(int)a.pmf.size()};
     CombinedDistribution single = solve_multi_banner(one, oneLen, 1, -1);
@@ -133,7 +134,7 @@ static void testDC() {
     free_distribution(single);
 
     // real banners: total still sums to 1 and max length is correct
-    DPResult b = probCalculator(2, 1, 30), c = probCalculator(1, 0, 60);
+    dpResult b = probCalculator(2, 1, 30), c = probCalculator(1, 0, 60);
     double* three[3] = {a.pmf.data(), b.pmf.data(), c.pmf.data()};
     int threeLen[3] = {(int)a.pmf.size(), (int)b.pmf.size(), (int)c.pmf.size()};
     CombinedDistribution all = solve_multi_banner(three, threeLen, 3, -1);
@@ -237,7 +238,7 @@ static void testRandomizer() {
     // simulator matches the exact DP (M1 and M3 verify each other)
     int cases[3][3] = {{1, 0, 0}, {2, 1, 50}, {3, 0, 0}};
     for (int k = 0; k < 3; k++) {
-        DPResult exact = probCalculator(cases[k][0], cases[k][1], cases[k][2]);
+        dpResult exact = probCalculator(cases[k][0], cases[k][1], cases[k][2]);
         double mean = 0;
         vector<double> emp = simulateHunts(cases[k][0], cases[k][1], cases[k][2], 20000, 1000u + k, exact.maxPulls, mean);
         double gap = 0;
@@ -248,7 +249,7 @@ static void testRandomizer() {
     }
 
     // luck judge
-    DPResult fresh = probCalculator(1, 0, 0);
+    dpResult fresh = probCalculator(1, 0, 0);
     LuckReport best = judgeLuck(1, fresh.cdf), worst = judgeLuck(180, fresh.cdf), mid = judgeLuck(80, fresh.cdf);
     check(best.luckierThan > 0.99, "luck judge: winning on pull 1 beats >99% of players");
     check(near(worst.luckierThan, 0.0, 1e-9), "luck judge: worst case beats 0% of players");

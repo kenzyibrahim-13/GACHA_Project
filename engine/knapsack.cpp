@@ -2,6 +2,8 @@
 #include "knapsack.hpp"
 #include <algorithm>
 
+using namespace std;
+
 // check whether main input values are valid
 bool isValidInput(int n, int capacity) {
 

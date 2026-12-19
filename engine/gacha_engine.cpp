@@ -17,7 +17,7 @@
 #include <chrono>
 
 #include "gacha_rules.hpp"
-#include "dp_calculator.hpp"
+#include "dp-code-algo.h"
 #include "divide_conquer.hpp"
 #include "randomizer.hpp"
 #include "knapsack.hpp"
@@ -54,10 +54,10 @@ static int cmdDp(int argc, char** argv) {
     if (argc < 6) { fail("usage: dp copies guarantee pity budget"); return 1; }
     int copies = argInt(argc, argv, 2), g = argInt(argc, argv, 3), pity = argInt(argc, argv, 4);
     int budget = argInt(argc, argv, 5);
-    if (!isValidState(copies, g, pity)) { fail("invalid state (copies 1-7, guarantee 0/1, pity 0-89)"); return 1; }
+    if (!validState(copies, g, pity)) { fail("invalid state (copies 1-7, guarantee 0/1, pity 0-89)"); return 1; }
 
     double t0 = nowMs();
-    DPResult r = probCalculator(copies, g, pity);
+    dpResult r = probCalculator(copies, g, pity);
     double t1 = nowMs();
 
     double chance = budget <= 0 ? 0.0 : (budget >= r.maxPulls ? r.cdf[r.maxPulls] : r.cdf[budget]);
@@ -67,7 +67,7 @@ static int cmdDp(int argc, char** argv) {
     printf("{\"ok\":true,\"maxPulls\":%d,\"budget\":%d,\"chance\":%.8g,\"expected\":%.4f,"
            "\"p50\":%d,\"p90\":%d,\"p99\":%d,\"total\":%.10f,\"timeMs\":%.4f,\"pmf\":",
            r.maxPulls, budget, chance, expected,
-           pullsForConfidence(r.cdf, 0.5), pullsForConfidence(r.cdf, 0.9), pullsForConfidence(r.cdf, 0.99),
+           pullsForConfidence(r, 0.5), pullsForConfidence(r, 0.9), pullsForConfidence(r, 0.99),
            r.cdf[r.maxPulls], t1 - t0);
     printArray(r.pmf.data(), (int)r.pmf.size());
     printf(",\"cdf\":");
@@ -81,12 +81,12 @@ static int cmdMulti(int argc, char** argv) {
     int budget = argInt(argc, argv, 2), k = argInt(argc, argv, 3);
     if (k < 1 || k > 8 || argc < 4 + 3 * k) { fail("usage: multi budget K (copies guarantee pity) x K"); return 1; }
 
-    vector<DPResult> banners(k);
+    vector<dpResult> banners(k);
     vector<double*> pmfs(k);
     vector<int> lengths(k);
     for (int i = 0; i < k; i++) {
         int c = argInt(argc, argv, 4 + 3 * i), g = argInt(argc, argv, 5 + 3 * i), p = argInt(argc, argv, 6 + 3 * i);
-        if (!isValidState(c, g, p)) { fail("invalid banner state"); return 1; }
+        if (!validState(c, g, p)) { fail("invalid banner state"); return 1; }
         banners[i] = probCalculator(c, g, p);   // Module 1 per banner
         pmfs[i] = banners[i].pmf.data();
         lengths[i] = (int)banners[i].pmf.size();
@@ -107,7 +107,7 @@ static int cmdMulti(int argc, char** argv) {
     for (int i = 0; i < k; i++) {
         printf(i ? ",{" : "{");
         printf("\"maxPulls\":%d,\"p50\":%d,\"p90\":%d,\"cdf\":", banners[i].maxPulls,
-               pullsForConfidence(banners[i].cdf, 0.5), pullsForConfidence(banners[i].cdf, 0.9));
+               pullsForConfidence(banners[i], 0.5), pullsForConfidence(banners[i], 0.9));
         printArray(banners[i].cdf.data(), (int)banners[i].cdf.size());
         printf("}");
     }
@@ -139,7 +139,7 @@ static int cmdWish(int argc, char** argv) {
                w.rarity, w.featured ? "true" : "false", w.lost5050 ? "true" : "false", w.pullNumber, w.rate);
         if (w.featured) {
             // Luck Judge: how lucky was this hunt compared to the exact DP curve?
-            DPResult exact = probCalculator(1, huntG, huntP);
+            dpResult exact = probCalculator(1, huntG, huntP);
             LuckReport L = judgeLuck(huntPulls, exact.cdf);
             printf(",\"luck\":{\"pulls\":%d,\"luckierThan\":%.6f,\"cdfAtPulls\":%.6f,\"median\":%d,\"verdict\":\"%s\",\"cdf\":",
                    L.pulls, L.luckierThan, L.cdfAtPulls, L.median, L.verdict);
@@ -162,9 +162,9 @@ static int cmdSimulate(int argc, char** argv) {
     int copies = argInt(argc, argv, 2), g = argInt(argc, argv, 3), pity = argInt(argc, argv, 4);
     int trials = argInt(argc, argv, 5);
     u32 seed = (u32)strtoul(argv[6], 0, 10);
-    if (!isValidState(copies, g, pity) || trials < 1 || trials > 100000) { fail("invalid input"); return 1; }
+    if (!validState(copies, g, pity) || trials < 1 || trials > 100000) { fail("invalid input"); return 1; }
 
-    DPResult exact = probCalculator(copies, g, pity);
+    dpResult exact = probCalculator(copies, g, pity);
     double expected = 0.0;
     for (int n = 0; n <= exact.maxPulls; n++) expected += n * exact.pmf[n];
 
@@ -200,7 +200,7 @@ static int cmdKnapsack(int argc, char** argv) {
         chars[i].value = argInt(argc, argv, 6 + 3 * i);
         if (copiesOf[i] < MIN_COPIES || copiesOf[i] > MAX_COPIES) { fail("copies must be 1-7"); return 1; }
         // wish cost = pulls needed for 90% confidence, computed by Module 1
-        chars[i].weight = pullsForConfidence(probCalculator(copiesOf[i], 0, 0).cdf, 0.9);
+        chars[i].weight = pullsForConfidence(probCalculator(copiesOf[i], 0, 0), 0.9);
         if (!isValidCharacter(chars[i])) { fail("invalid character"); return 1; }
     }
     KnapsackResult r = solveKnapsack2D(chars, budget);
@@ -246,13 +246,13 @@ template <class F> static double averageMs(F work) {
 static int cmdBench() {
     printf("{\"ok\":true,\"dp\":[");
     for (int c = MIN_COPIES; c <= MAX_COPIES; c++) {
-        DPResult r;
+        dpResult r;
         double ms = averageMs([&]() { r = probCalculator(c, 0, 0); });
         printf(c > MIN_COPIES ? ",{" : "{");
         printf("\"copies\":%d,\"n\":%d,\"ms\":%.4f,\"total\":%.10f}", c, r.maxPulls, ms, r.cdf[r.maxPulls]);
     }
     printf("],\"dc\":[");
-    DPResult base = probCalculator(1, 0, 0);
+    dpResult base = probCalculator(1, 0, 0);
     int ks[6] = {1, 2, 4, 8, 16, 32};
     for (int idx = 0; idx < 6; idx++) {
         int k = ks[idx];
