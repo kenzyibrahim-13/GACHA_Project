@@ -301,6 +301,10 @@ input[type=range] { width: 100%; accent-color: var(--gold); cursor: pointer; }
 .bench-head .algo-pill { display: inline-block; margin-bottom: 8px; }
 .bench-head h3 { margin-bottom: 4px; }
 
+.mc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin-top: 8px; }
+#mcTrials { flex: 1 1 155px; min-width: 0; width: auto; font-size: 13px; }
+.mc-row .btn { flex: 1 1 145px; padding: 10px 12px; font-size: 13px; white-space: nowrap; }
+
 /* ---------- presets & Big-O badges ---------- */
 .presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; }
 .presets small { font-size: 11px; color: var(--muted); margin-right: 2px; }

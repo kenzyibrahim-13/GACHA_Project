@@ -120,7 +120,7 @@
       <div class="grid two">
         <div class="card controls">
           <h3>DP Inputs &amp; Monte Carlo Verifier (M1 + M3)</h3>
-          <p class="algo-desc">Adjust pity, copies, guarantee, and budget to solve the DP table or simulate 20,000 hunts.</p>
+          <p class="algo-desc">Adjust pity, copies, guarantee, and budget to solve the DP table or compare against random Monte Carlo trials.</p>
           <div class="presets">
             <button class="preset" data-odds="0,1,90,0">Fresh start</button>
             <button class="preset" data-odds="73,1,30,0">Soft pity (73)</button>
@@ -144,8 +144,15 @@
             <label>Guaranteed next 5★ (lost last 50/50)</label>
             <label class="switch"><input type="checkbox" id="oGuarantee"><span></span></label>
           </div>
-          <button class="btn" id="mcBtn">🎲 Verify with 20,000 simulated players</button>
-          <p class="hint" id="mcText">Runs the wish randomizer (Module 3) many times and overlays the result on the exact curve.</p>
+          <div class="mc-row">
+            <select id="mcTrials" aria-label="Monte Carlo trials">
+              <option value="500">500 trials (noisy)</option>
+              <option value="5000">5,000 trials</option>
+              <option value="20000" selected>20,000 trials (accurate)</option>
+            </select>
+            <button class="btn" id="mcBtn">🎲 Run Monte Carlo</button>
+          </div>
+          <p class="hint" id="mcText">Runs the wish randomizer (Module 3) to show how low trials look noisy while Exact DP is instant and exact.</p>
         </div>
 
         <div class="card">

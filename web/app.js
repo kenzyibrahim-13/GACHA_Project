@@ -214,7 +214,7 @@ async function updateOdds() {
   const key = `${p.copies},${p.g},${p.pity}`;
   if (mcData && mcData.key !== key) {
     mcData = null;
-    $("mcText").textContent = "Runs the wish randomizer (Module 3) many times and overlays the result on the exact curve.";
+    $("mcText").textContent = "Runs the wish randomizer (Module 3) to show how low trials look noisy while Exact DP is instant and exact.";
     $("oddsChartTitle").textContent = "Exact DP Probability Graph (CDF & PMF)";
     $("oddsChartDesc").textContent = "Exact cumulative success curve (gold) and per-pull probability bars (purple) from Module 1's DP.";
   }
@@ -270,13 +270,15 @@ document.querySelectorAll("[data-odds]").forEach(btn => btn.addEventListener("cl
 
 $("mcBtn").onclick = async () => {
   const p = oddsParams();
+  const trials = +$("mcTrials").value || 20000;
   $("mcBtn").disabled = true;
   try {
-    const r = await api("simulate", [p.copies, p.g, p.pity, 20000, Math.floor(Math.random() * 1e9)]);
+    const r = await api("simulate", [p.copies, p.g, p.pity, trials, Math.floor(Math.random() * 1e9)]);
     mcData = { key: `${p.copies},${p.g},${p.pity}`, cdf: r.cdf };
-    $("mcText").innerHTML = `Simulated average <b>${r.meanSim.toFixed(1)}</b> pulls vs exact <b>${r.meanExact.toFixed(1)}</b> · ` +
-      `biggest gap between curves <b>${(r.maxGap * 100).toFixed(2)}%</b> · ${r.timeMs.toFixed(0)} ms`;
-    $("oddsChartTitle").textContent = "Exact DP vs Monte Carlo Simulation Graph (20,000 Trials)";
+    const dpTime = oddsData ? oddsData.timeMs.toFixed(2) : "—";
+    $("mcText").innerHTML = `Simulated avg <b>${r.meanSim.toFixed(1)}</b> vs exact <b>${r.meanExact.toFixed(1)}</b> · ` +
+      `max curve gap <b>${(r.maxGap * 100).toFixed(2)}%</b> · MC <b>${r.timeMs.toFixed(1)} ms</b> vs DP <b>${dpTime} ms</b>`;
+    $("oddsChartTitle").textContent = `Exact DP vs Monte Carlo Simulation Graph (${trials.toLocaleString()} Trials)`;
     $("oddsChartDesc").textContent = "Overlays Module 3's Monte Carlo empirical CDF (dashed cyan) on Module 1's exact DP curve (gold) to verify both match.";
     drawOdds();
   } catch (e) { toast("⚠️ " + e.message); }
