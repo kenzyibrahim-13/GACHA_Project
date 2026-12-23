@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GACHA-OPT · Interactive Project Presentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="stars"></div>
+  <div class="stars2"></div>
+  <div class="shooting-star"></div>
+  <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="edit-banner">✏️ Edit Mode ON — Click any outlined text to edit, or drop screenshots / paste code into any slot. Press Save HTML to keep permanently.</div>
+
+  <main id="deck">
+    <!-- ==================== SLIDE 1: HERO ==================== -->
+    <section class="slide active" data-title="Title &amp; Team">
+      <div class="hero-wrap">
+        <div>
+          <span class="kicker gold reveal" data-editable="s1-kicker">Egypt University of Informatics (EUI) · CSE221 Algorithms</span>
+          <h1 class="hero-title reveal d1" data-editable="s1-title">GACHA-OPT</h1>
+          <h2 class="slide-title reveal d2" style="margin-top:8px;" data-editable="s1-sub">Probabilistic Drop-Rate Modeling &amp; Multi-Banner Resource Optimization</h2>
+          <p class="subtitle reveal d3" data-editable="s1-desc">
+            Replacing guesswork in gacha games with <b>100% from-scratch C++ algorithms</b> — Exact Dynamic Programming, Divide &amp; Conquer + FFT, Custom Mulberry32 Randomization, and 0/1 Knapsack Optimization.
+          </p>
+          <div class="team-pills reveal d4">
+            <div class="member-pill"><b>Member 1 · Exact DP</b><span data-editable="m1-name">DP Probability Lead</span></div>
+            <div class="member-pill"><b>Member 2 · D&amp;C + FFT</b><span data-editable="m2-name">Multi-Banner Lead</span></div>
+            <div class="member-pill"><b>Member 3 · Randomisation</b><span data-editable="m3-name">Mulberry32 &amp; Luck Lead</span></div>
+            <div class="member-pill"><b>Member 4 · UI &amp; Integration</b><span data-editable="m4-name">Kenzy Ibrahim</span></div>
+            <div class="member-pill"><b>Member 5 · QA &amp; Knapsack</b><span data-editable="m5-name">Testing &amp; Budget Lead</span></div>
+          </div>
+        </div>
+        <div class="reveal d2">
+          <div class="hero-emblem"><span class="star-core">✦</span></div>
+          <p style="text-align:center;color:var(--muted);font-size:12px;margin-top:16px;">
+            Use <b>← / →</b> keys · Try the <b>live simulations</b> on Slides 3, 8 &amp; 9 · Press <b>E</b> to edit
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: WHAT IS GACHA? ==================== -->
+    <section class="slide" data-title="What Is a Gacha Game?">
+      <span class="kicker purple reveal">Beginner-Friendly Intro</span>
+      <h2 class="slide-title reveal d1" data-editable="s2-title">First, What Is a "Gacha" Game?</h2>
+      <p class="subtitle reveal d1" data-editable="s2-sub">
+        Named after Japanese <b>Gachapon</b> capsule vending machines: you insert a coin ("make a wish") and receive a random collectible item or character.
+      </p>
+      <div class="grid-2 reveal d2">
+        <div class="card glow-purple">
+          <h3>🎮 Familiar Real-World Examples</h3>
+          <ul>
+            <li data-editable="s2-b1"><b>Genshin Impact &amp; Honkai: Star Rail:</b> Players spend <i>Wishes</i> on limited-time <b>Banners</b> to unlock rare 5★ characters and weapons.</li>
+            <li data-editable="s2-b2"><b>EA FC / FIFA Ultimate Team Packs:</b> Opening packs hoping for a rare 90+ rated Icon player.</li>
+            <li data-editable="s2-b3"><b>Pokémon / Sticker Packs:</b> Buying packs where common cards drop often, but the holographic rare card is tiny odds.</li>
+            <li data-editable="s2-b4"><b>Multiple Copies (Constellations C0 → C6):</b> Players often want 1 to 7 copies of the same hero to unlock full power!</li>
+          </ul>
+        </div>
+        <div class="card glow-gold">
+          <h3>✨ What Happens Every Time You "Wish"?</h3>
+          <p data-editable="s2-p1">Every single pull (160 gems) rolls one of three rarity tiers:</p>
+          <div class="rarity-row">
+            <div class="rcard r3"><span class="em">🗡️</span><span class="st">★★★</span><b>Common</b><small>~94.3% base</small></div>
+            <div class="rcard r4"><span class="em">⚡</span><span class="st">★★★★</span><b>Epic</b><small>5.1% · every 10th</small></div>
+            <div class="rcard r5"><span class="em">🌅</span><span class="st">★★★★★</span><b>Featured</b><small>0.6% base + Pity!</small></div>
+          </div>
+          <p style="margin-top:6px;color:var(--gold);font-size:12.5px;" data-editable="s2-p2">
+            💡 Unlike a normal coin flip, pulls are <b>NOT independent</b> — the game tracks hidden <b>Pity</b> and <b>50/50 Guarantee</b> memory!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: HIDDEN RULES (INTERACTIVE #1) ==================== -->
+    <section class="slide" data-title="Hidden Pity &amp; 50/50 Rules (Interactive)">
+      <span class="kicker gold reveal">Interactive Simulation #1 · Try Dragging the Slider!</span>
+      <h2 class="slide-title reveal d1" data-editable="s3-title">The Hidden Rules: Soft Pity, Hard Pity &amp; 50/50</h2>
+      <p class="subtitle reveal d1" data-editable="s3-sub">
+        Simple high-school probability fails here because the drop rate changes with your <b>pity counter</b> (pulls since your last 5★).
+      </p>
+      <div class="grid-2-wide reveal d2">
+        <div class="card glow-gold">
+          <h3>📈 Live 5★ Drop-Rate Curve (Character Banner)</h3>
+          <canvas id="pityCanvas" class="slide-canvas"></canvas>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:4px;">
+            <span>Current Pity: <b class="gold-text" id="s3PityVal">0</b> / 89</span>
+            <span>Next Pull (#<b id="s3NextPull">1</b>) 5★ Rate: <b class="cyan-text" id="s3RateVal">0.6%</b></span>
+            <span id="s3Zone" class="bigo">Base Zone</span>
+          </div>
+          <input type="range" id="s3Slider" min="0" max="89" value="0">
+          <div class="sim-controls">
+            <button class="sim-btn" data-pityjump="0">Pull 1 (Base)</button>
+            <button class="sim-btn" data-pityjump="73">Pull 74 (Soft Pity!)</button>
+            <button class="sim-btn" data-pityjump="80">Pull 81 (42.6%)</button>
+            <button class="sim-btn gold" data-pityjump="89">Pull 90 (100% Hard Pity)</button>
+          </div>
+        </div>
+        <div class="card glow-purple">
+          <h3>🪙 The 50/50 Guarantee Rule</h3>
+          <ul>
+            <li><b>Pulls 1–73:</b> Flat <b class="cyan-text">0.6%</b> chance of a 5★.</li>
+            <li><b>Pulls 74–89 (Soft Pity):</b> Rate jumps by <b class="gold-text">+6% every pull</b> (`6.6%`, `12.6%`, …, `96.6%`).</li>
+            <li><b>Pull 90 (Hard Pity):</b> <b class="green-text">100% guaranteed</b> 5★.</li>
+          </ul>
+          <div class="formula">
+            5★ Hit! → Flip 50/50 Coin:<br>
+            • WIN  (50%): Get Featured Hero! (pity→0, g→0)<br>
+            • LOSE (50%): Standard 5★ → NEXT 5★ is 100%<br>
+                          GUARANTEED Featured! (pity→0, g→1)
+          </div>
+          <small data-editable="s3-note">Worst case for 1 featured copy = <b>180 pulls</b> (lose 50/50 at 90, then win guaranteed at 90). Weapon Banner uses 80 hard pity &amp; 37.5% featured rate.</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: PROBLEM & SOLUTION ==================== -->
+    <section class="slide" data-title="Problem &amp; 4-Algorithm Solution">
+      <span class="kicker reveal">Why This Matters</span>
+      <h2 class="slide-title reveal d1" data-editable="s4-title">From Guessing to Exact Algorithmic Planning</h2>
+      <p class="subtitle reveal d1" data-editable="s4-sub">
+        Players ask 4 real questions before spending limited wishes — each maps directly to a classic CSE221 algorithm built <b>100% from scratch in C++</b>.
+      </p>
+      <div class="grid-4 reveal d2">
+        <div class="card glow-gold">
+          <h3>1️⃣ Exact DP</h3>
+          <small class="gold-text">Module 1 · dp-code-algo.cpp</small>
+          <p data-editable="s4-c1"><i>"I have 90 wishes &amp; 20 pity — what is my exact % chance of getting C2?"</i></p>
+          <div class="bigo-row"><span class="bigo">O(N·C·P) time</span><span class="bigo gold">O(C·P) space</span></div>
+        </div>
+        <div class="card glow-cyan">
+          <h3>2️⃣ D&amp;C + FFT</h3>
+          <small class="cyan-text">Module 2 · divide_conquer.cpp</small>
+          <p data-editable="s4-c2"><i>"What are my odds of clearing BOTH a Character banner AND a Weapon banner?"</i></p>
+          <div class="bigo-row"><span class="bigo">O(KN log KN log K)</span></div>
+        </div>
+        <div class="card glow-purple">
+          <h3>3️⃣ Randomisation</h3>
+          <small class="purple-text">Module 3 · Randomisation.cpp</small>
+          <p data-editable="s4-c3"><i>"Let me test live pulls with seed control, rate my luck, and verify DP via Monte Carlo!"</i></p>
+          <div class="bigo-row"><span class="bigo">Mulberry32 O(1)</span></div>
+        </div>
+        <div class="card">
+          <h3>4️⃣ 0/1 Knapsack</h3>
+          <small class="green-text">Bonus · knapsack.cpp</small>
+          <p data-editable="s4-c4"><i>"I have 400 wishes and 4 favorite heroes — which subset gives max value?"</i></p>
+          <div class="bigo-row"><span class="bigo">O(n·W) DP + M2</span></div>
+        </div>
+      </div>
+      <div class="card reveal d3" style="margin-top:14px;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <p style="margin:0;"><b>Strict CSE221 Compliance:</b> Zero external math, PRNG, FFT, or chart libraries — even our interactive `<canvas>` charts (`web/plot.js`) are coded from scratch!</p>
+        <span class="bigo gold">68 / 68 Automated QA Tests Passing</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: ARCHITECTURE ==================== -->
+    <section class="slide" data-title="System Architecture">
+      <span class="kicker reveal">Module 4 · Integration &amp; UI</span>
+      <h2 class="slide-title reveal d1" data-editable="s5-title">Clean 3-Tier Architecture (Zero External Libraries)</h2>
+      <p class="subtitle reveal d1" data-editable="s5-sub">
+        Every calculation runs in compiled C++; a tiny Python standard-library bridge exposes JSON endpoints to our vanilla HTML/CSS/JS dashboard.
+      </p>
+      <div class="pipeline reveal d2" style="margin-bottom:16px;">
+        <div class="pipe-node"><b>🌐 Web Dashboard</b><span>web/index.html, app.js, plot.js<br>Hand-coded &lt;canvas&gt; charts</span></div>
+        <div class="pipe-arrow">⟶</div>
+        <div class="pipe-node"><b>🐍 Python Bridge</b><span>server.py (stdlib only)<br>Threaded HTTP + subprocess</span></div>
+        <div class="pipe-arrow">⟶</div>
+        <div class="pipe-node"><b>⚙️ C++ JSON CLI</b><span>build/gacha_engine.exe<br>dp · multi · wish · simulate · knapsack · bench</span></div>
+        <div class="pipe-arrow">⟶</div>
+        <div class="pipe-node"><b>🧠 4 C++ Modules</b><span>Shared gacha_rules.hpp<br>M1 + M2 + M3 + Knapsack</span></div>
+      </div>
+      <div class="grid-2 reveal d3">
+        <div class="card">
+          <h3>🔒 Why This Architecture Wins</h3>
+          <ul>
+            <li><b>Single Source of Truth:</b> `engine/gacha_rules.hpp` locks Character &amp; Weapon rates for every module.</li>
+            <li><b>Stateless Wish Streaming:</b> UI passes Mulberry32 `rng` state + pity back and forth so every click continues the exact seeded sequence.</li>
+            <li><b>Zero Dependency Risk:</b> Static MinGW build (`-static`) + Python stdlib = runs offline on any laptop.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>📸 Architecture / Code Screenshot Slot</h3>
+          <div class="dropzone" data-slot="s5-media">
+            <button class="dz-clear" type="button">✕ Clear</button>
+            <div class="dz-empty">
+              <span class="dz-icon">🖼️</span>
+              <span class="dz-label">Drop Screenshot or Paste Code (e.g., gacha_engine.cpp / server.py)</span>
+              <span class="dz-sub">Click or drag &amp; drop PNG/JPG — auto-saves in browser</span>
+              <div class="dz-actions">
+                <button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button>
+                <button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: MODULE 1 (DP) ==================== -->
+    <section class="slide" data-title="Module 1 · Exact Dynamic Programming">
+      <span class="kicker gold reveal">Module 1 · Member 1 (dp-code-algo.cpp)</span>
+      <h2 class="slide-title reveal d1" data-editable="s6-title">Exact Probability Calculator via Rolling-Array DP</h2>
+      <p class="subtitle reveal d1" data-editable="s6-sub">
+        Tracks every reachable state `(copies c, guarantee g, pity p)` pull by pull to extract exact PMF, CDF, and binary-search percentiles.
+      </p>
+      <div class="grid-2 reveal d2">
+        <div class="card glow-gold">
+          <h3>📐 State Transitions &amp; Rolling-Array Trick</h3>
+          <div class="formula">
+            State: probs[c][g][p]  (c∈[0..C], g∈{0,1}, p∈[0..89])<br>
+            • Miss 5★ (1−r):   next[c][g][p+1]   += prob·(1−r)<br>
+            • Lose 50/50:      next[c][1][0]     += prob·r·(1−f)<br>
+            • Win / Guaranteed: next[c+1][0][0]  += prob·r·(g?1:f)
+          </div>
+          <div class="rolling-viz">
+            <div class="layer-box">probs (pull t)<br><small>O(C · P)</small></div>
+            <span class="swap-icon">⇄</span>
+            <div class="layer-box next">nextProbs (pull t+1)<br><small>O(1) pointer swap</small></div>
+          </div>
+          <ul>
+            <li><b>Memory cut &gt;100×:</b> `O(N·C·P)` → `O(C·P)` by reusing just 2 layers.</li>
+            <li><b>Binary Search Percentiles `O(log N)`:</b> 1 copy (0 pity) → <b>50%: 80</b>, <b>90%: 155</b>, <b>99%: 161</b> pulls (total prob = <b>1.000000</b>).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>📸 DP Code / Odds Calculator Screenshot</h3>
+          <div class="dropzone" data-slot="s6-media">
+            <button class="dz-clear" type="button">✕ Clear</button>
+            <div class="dz-empty">
+              <span class="dz-icon">📈</span>
+              <span class="dz-label">Drop Odds Calculator UI or dp-code-algo.cpp Screenshot</span>
+              <span class="dz-sub">Click or drag &amp; drop PNG/JPG, or paste C++ code</span>
+              <div class="dz-actions">
+                <button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button>
+                <button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: MODULE 2 (D&C + FFT) ==================== -->
+    <section class="slide" data-title="Module 2 · Divide &amp; Conquer + FFT">
+      <span class="kicker reveal">Module 2 · Member 2 (divide_conquer.cpp)</span>
+      <h2 class="slide-title reveal d1" data-editable="s7-title">Multi-Banner Combiner: Divide &amp; Conquer + From-Scratch FFT</h2>
+      <p class="subtitle reveal d1" data-editable="s7-sub">
+        Combines $K$ independent banners with <b>different rules</b> (Character 90 pity / 50-50 + Weapon 80 pity / 37.5%) via 1D discrete convolution.
+      </p>
+      <div class="grid-2 reveal d2">
+        <div class="card glow-cyan">
+          <h3>🌳 Recursive Merge Tree + Cooley–Tukey Radix-2 FFT</h3>
+          <div class="tree-viz">
+            <div class="tree-level"><div class="tnode root">Combined Distribution · FFT Merge O(L log L)</div></div>
+            <div class="tree-level"><div class="tnode mid">Left Half (B1 * B2)</div><div class="tnode mid">Right Half (B3 * B4)</div></div>
+            <div class="tree-level">
+              <div class="tnode leaf-c">Char 1 (90)</div>
+              <div class="tnode leaf-w">Weapon (80)</div>
+              <div class="tnode leaf-c">Char 2 (90)</div>
+              <div class="tnode leaf-w">Weapon 2 (80)</div>
+            </div>
+          </div>
+          <div class="formula">
+            (A * B)[t] = Σ A[i]·B[t−i]   via From-Scratch Radix-2 FFT<br>
+            Recurrence: T(K) = 2T(K/2) + O(KN log KN)<br>
+            Total: O(KN log(KN) log K)  vs  Naive O(K²N²)
+          </div>
+          <small>Also supports <b>budget truncation (`max_pulls`)</b> so pulls above the player's budget aren't wasted.</small>
+        </div>
+        <div class="card">
+          <h3>📸 Multi-Banner UI / FFT Code Screenshot</h3>
+          <div class="dropzone" data-slot="s7-media">
+            <button class="dz-clear" type="button">✕ Clear</button>
+            <div class="dz-empty">
+              <span class="dz-icon">🧩</span>
+              <span class="dz-label">Drop Multi-Banner UI or divide_conquer.cpp Screenshot</span>
+              <span class="dz-sub">Click or drag &amp; drop PNG/JPG, or paste C++ code</span>
+              <div class="dz-actions">
+                <button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button>
+                <button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: MODULE 3 LIVE SIMULATOR (INTERACTIVE #2) ==================== -->
+    <section class="slide" data-title="Module 3 · Live Mulberry32 Simulator (Interactive)">
+      <span class="kicker purple reveal">Interactive Simulation #2 · Live Mulberry32 Right Inside the Slide!</span>
+      <h2 class="slide-title reveal d1" data-editable="s8-title">Module 3: Custom Mulberry32 PRNG &amp; Luck Judge</h2>
+      <p class="subtitle reveal d1" data-editable="s8-sub">
+        Zero `&lt;random&gt;` or `rand()` — deterministic 32-bit bit-mixing (`O(1)`/pull), state-accurate pity &amp; 50/50, plus Luck Judge rated on M1's exact CDF.
+      </p>
+      <div class="grid-2-wide reveal d2">
+        <div class="card glow-purple">
+          <h3>✨ Try Live Wishes Right Here!</h3>
+          <div class="sim-controls">
+            <button class="sim-btn" id="s8Wish1">Wish ×1</button>
+            <button class="sim-btn gold" id="s8Wish10">Wish ×10 ✨</button>
+            <button class="sim-btn" id="s8Soft">Jump to Pity 73</button>
+            <label style="font-size:12px;color:var(--muted);">Seed <input class="sim-input" id="s8Seed" type="number" value="2026"></label>
+            <button class="sim-btn" id="s8Reset">↺ Reset</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
+            <span>5★ Pity: <b id="s8Pity" style="color:#fff;">0 / 90</b></span>
+            <span>50/50: <b id="s8Guar" class="cyan-text">Coin Flip</b></span>
+            <span>Next 5★: <b id="s8Rate" class="gold-text">0.6%</b></span>
+            <span>Aurora: <b id="s8Won" class="gold-text">0</b></span>
+          </div>
+          <div class="mini-pity-bar"><div class="mini-pity-fill" id="s8Bar"></div></div>
+          <div class="mini-results" id="s8Cards"><small>Click <b>Wish ×10</b> to roll live with Mulberry32!</small></div>
+          <small id="s8Luck" style="color:var(--cyan);">Same seed → 100% identical pull sequence (reproducible for testing &amp; demos).</small>
+        </div>
+        <div class="card">
+          <h3>📸 Randomisation.cpp / Simulator Screenshot</h3>
+          <div class="dropzone" data-slot="s8-media">
+            <button class="dz-clear" type="button">✕ Clear</button>
+            <div class="dz-empty">
+              <span class="dz-icon">🎲</span>
+              <span class="dz-label">Drop Wish Simulator UI or Randomisation.cpp Screenshot</span>
+              <span class="dz-sub">Click or drag &amp; drop PNG/JPG, or paste C++ code</span>
+              <div class="dz-actions">
+                <button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button>
+                <button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: DP VS MONTE CARLO (INTERACTIVE #3) ==================== -->
+    <section class="slide" data-title="Exact DP vs Monte Carlo (Interactive)">
+      <span class="kicker pink reveal">Interactive Simulation #3 · Why Exact DP Beats Monte Carlo</span>
+      <h2 class="slide-title reveal d1" data-editable="s9-title">Exact DP vs Monte Carlo: Speed, Precision &amp; Convergence</h2>
+      <p class="subtitle reveal d1" data-editable="s9-sub">
+        Click <b>500 Trials</b> to see Monte Carlo jitter with ~3% error, then <b>20,000 Trials</b> to watch it converge onto our exact DP curve!
+      </p>
+      <div class="grid-2-wide reveal d2">
+        <div class="card glow-cyan">
+          <h3>📊 Live Convergence Canvas (Gold = Exact DP · Cyan = Monte Carlo)</h3>
+          <canvas id="mcCanvas" class="slide-canvas tall"></canvas>
+          <div class="sim-controls">
+            <button class="sim-btn active" id="s9Run500">🎲 Run 500 Trials (Noisy)</button>
+            <button class="sim-btn gold" id="s9Run20k">🎲 Run 20,000 Trials (Accurate)</button>
+            <span id="s9Stats" style="font-size:12px;color:var(--cyan);margin-left:auto;"></span>
+          </div>
+        </div>
+        <div class="card">
+          <h3>🏆 4 Reasons Exact DP Wins</h3>
+          <ul>
+            <li><b>~100× Faster:</b> DP solves all 180 pulls in <b>~0.15 ms</b> vs <b>~19 ms</b> for 20,000 trials.</li>
+            <li><b>Zero Variance:</b> Exact total probability <b>1.000000</b> every time — no random jitter.</li>
+            <li><b>Rare-Tail Accuracy:</b> Exact odds even for pull #1 (`0.3%`) or `99%` confidence.</li>
+            <li><b>Cross-Validation:</b> When 20k trials match DP within `&lt;1%`, we prove <b>both M1 &amp; M3 are bug-free</b>!</li>
+          </ul>
+          <div class="dropzone" data-slot="s9-media" style="min-height:95px;">
+            <button class="dz-clear" type="button">✕ Clear</button>
+            <div class="dz-empty">
+              <span class="dz-label">📸 Optional: Drop Odds Calculator MC Screenshot</span>
+              <div class="dz-actions">
+                <button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: KNAPSACK BUDGET PLANNER ==================== -->
+    <section class="slide" data-title="Bonus · 0/1 Knapsack Budget Planner">
+      <span class="kicker green reveal">Bonus Module · 0/1 Knapsack + M1 + M2 Synergy</span>
+      <h2 class="slide-title reveal d1" data-editable="s10-title">Smart Budget Planner: 0/1 Knapsack + D&amp;C Refinement</h2>
+      <p class="subtitle reveal d1" data-editable="s10-sub">
+        Connects <b>three modules together</b>: M1 prices each hero, 0/1 Knapsack picks the highest-value set, and M2 unlocks bonus picks via combined odds!
+      </p>
+      <div class="grid-2 reveal d2">
+        <div class="card">
+          <h3>💰 How the 3-Stage Pipeline Works</h3>
+          <ul>
+            <li><b>Step 1 (M1 Exact DP):</b> Each wishlist hero's cost `weight` = pulls needed for <b>90% confidence</b> (e.g., 1 copy ≈ 155 wishes, 2 copies ≈ 265 wishes).</li>
+            <li><b>Step 2 (0/1 Knapsack DP):</b> Bottom-up `dp[i][w]` table maximizes total priority value in <b>O(n·W)</b> time &amp; space, then backtracks in <b>O(n)</b>.</li>
+            <li><b>Step 3 (M2 D&amp;C Refinement):</b> Adding separate 90% costs is overly conservative (good luck on one banner offsets bad luck on another!). M2 checks the <b>true combined odds</b> and upgrades skipped heroes if combined chance stays <b>≥ 90%</b>!</li>
+          </ul>
+          <div class="bigo-row"><span class="bigo">Knapsack O(n·W)</span><span class="bigo gold">Backtrack O(n)</span><span class="bigo pink">M2 Combined Odds ≥ 90%</span></div>
+        </div>
+        <div class="card">
+          <h3>📸 Budget Planner UI / knapsack.cpp Screenshot</h3>
+          <div class="dropzone" data-slot="s10-media">
+            <button class="dz-clear" type="button">✕ Clear</button>
+            <div class="dz-empty">
+              <span class="dz-icon">💰</span>
+              <span class="dz-label">Drop Budget Planner UI or knapsack.cpp Screenshot</span>
+              <span class="dz-sub">Click or drag &amp; drop PNG/JPG, or paste C++ code</span>
+              <div class="dz-actions">
+                <button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button>
+                <button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: UI & CODE SHOWCASE GALLERY ==================== -->
+    <section class="slide" data-title="UI &amp; Source Code Showcase">
+      <span class="kicker gold reveal">Module 4 · Editable Screenshot &amp; Code Gallery</span>
+      <h2 class="slide-title reveal d1" data-editable="s11-title">Interactive Dashboard &amp; Source Code Showcase</h2>
+      <p class="subtitle reveal d1" data-editable="s11-sub">
+        Drag &amp; drop your UI screenshots (or paste key C++ snippets) into any of these 4 frames — click <b>Save HTML</b> in the toolbar to embed them permanently!
+      </p>
+      <div class="gallery-grid reveal d2">
+        <div class="dropzone" data-slot="s11-g1">
+          <button class="dz-clear" type="button">✕ Clear</button>
+          <div class="dz-empty">
+            <span class="dz-icon">✨</span><span class="dz-label">Slot 1 · Wish Simulator &amp; Luck Judge UI</span>
+            <div class="dz-actions"><button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button><button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button></div>
+          </div>
+        </div>
+        <div class="dropzone" data-slot="s11-g2">
+          <button class="dz-clear" type="button">✕ Clear</button>
+          <div class="dz-empty">
+            <span class="dz-icon">📈</span><span class="dz-label">Slot 2 · Odds Calculator (DP vs Monte Carlo)</span>
+            <div class="dz-actions"><button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button><button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button></div>
+          </div>
+        </div>
+        <div class="dropzone" data-slot="s11-g3">
+          <button class="dz-clear" type="button">✕ Clear</button>
+          <div class="dz-empty">
+            <span class="dz-icon">🧩</span><span class="dz-label">Slot 3 · Multi-Banner (Char + Weapon D&amp;C)</span>
+            <div class="dz-actions"><button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button><button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button></div>
+          </div>
+        </div>
+        <div class="dropzone" data-slot="s11-g4">
+          <button class="dz-clear" type="button">✕ Clear</button>
+          <div class="dz-empty">
+            <span class="dz-icon">💻</span><span class="dz-label">Slot 4 · Budget Planner or C++ Source Code</span>
+            <div class="dz-actions"><button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button><button class="dz-mini-btn dz-pick-code" type="button">Paste Code</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12: QA & BENCHMARKS ==================== -->
+    <section class="slide" data-title="QA Verification &amp; Real Benchmarks">
+      <span class="kicker green reveal">Module 5 · Automated QA &amp; Empirical Benchmarks</span>
+      <h2 class="slide-title reveal d1" data-editable="s12-title">68 / 68 Automated QA Checks &amp; Real C++ Benchmarks</h2>
+      <p class="subtitle reveal d1" data-editable="s12-sub">
+        Every algorithm is cross-checked against an independent ground-truth model and benchmarked live in C++ (`tests.bat` &amp; Benchmarks tab).
+      </p>
+      <div class="grid-2-wide reveal d2">
+        <div class="card glow-gold">
+          <h3>⏱️ Real C++ Benchmark: D&amp;C + FFT vs One-by-One Naive</h3>
+          <canvas id="benchCanvas" class="slide-canvas tall"></canvas>
+          <div style="display:flex;justify-content:space-between;font-size:12px;">
+            <span><b class="gold-text">━</b> D&amp;C + FFT (`K=32`: <b>4.34 ms</b>)</span>
+            <span><b class="cyan-text">━</b> Sequential Naive (`K=32`: <b>13.50 ms</b>)</span>
+            <span class="bigo gold">3.1× Faster at K = 32</span>
+          </div>
+        </div>
+        <div class="card">
+          <h3>✅ Independent QA Cross-Checks (68/68 Pass)</h3>
+          <ul>
+            <li><b>DP vs Analytical Model:</b> Survival-product &amp; `0.5·P1 + 0.5·(P1*P1)` match to `10⁻¹²`.</li>
+            <li><b>D&amp;C+FFT vs Reference:</b> Matches independent convolution to `10⁻¹¹` (incl. Weapon Banner).</li>
+            <li><b>PRNG Uniformity:</b> Chi-square <b>7.19 &lt; 27.88</b>; 20k MC matches DP within <b>0.84%</b>.</li>
+            <li><b>Knapsack vs Brute Force:</b> Exact match against all $2^n$ subsets across 4 budgets.</li>
+          </ul>
+          <div class="dropzone" data-slot="s12-media" style="min-height:86px;">
+            <button class="dz-clear" type="button">✕ Clear</button>
+            <div class="dz-empty">
+              <span class="dz-label">📸 Optional: Drop tests.bat / Benchmarks Screenshot</span>
+              <div class="dz-actions"><button class="dz-mini-btn dz-pick-img" type="button">Upload Image</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 13: SUMMARY & Q&A ==================== -->
+    <section class="slide" data-title="Big-O Summary &amp; Q&amp;A">
+      <span class="kicker gold reveal">Wrap-Up &amp; Oral Defense Summary</span>
+      <h2 class="slide-title reveal d1" data-editable="s13-title">Algorithm Complexity Summary &amp; Team Ownership</h2>
+      <div class="grid-2-wide reveal d2" style="margin-top:8px;">
+        <div class="card">
+          <h3>📊 Big-O Complexity Cheat Sheet</h3>
+          <table class="clean-table">
+            <thead><tr><th>Module / Algorithm</th><th>Time</th><th>Space</th></tr></thead>
+            <tbody>
+              <tr><td><b>M1 · Exact DP (Rolling Array)</b></td><td><code>O(N·C·P)</code></td><td><code>O(C·P)</code></td></tr>
+              <tr><td><b>M1/M2 · Percentile Binary Search</b></td><td><code>O(log N)</code></td><td><code>O(1)</code></td></tr>
+              <tr><td><b>M2 · D&amp;C + Radix-2 FFT Merge</b></td><td><code>O(KN log(KN) log K)</code></td><td><code>O(K·N)</code></td></tr>
+              <tr><td><b>M3 · Mulberry32 PRNG / Wish</b></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr>
+              <tr><td><b>Bonus · 0/1 Knapsack Planner</b></td><td><code>O(n·W)</code></td><td><code>O(n·W)</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card glow-purple" style="justify-content:center;text-align:center;">
+          <div style="font-size:56px;color:var(--gold);text-shadow:0 0 24px var(--gold);">✦</div>
+          <h2 class="slide-title" style="margin:6px 0;" data-editable="s13-thanks">Thank You!</h2>
+          <p data-editable="s13-qa" style="color:var(--muted);">Ready for Live Demo &amp; Questions</p>
+          <div class="bigo-row" style="justify-content:center;margin-top:10px;">
+            <span class="bigo gold">100% From-Scratch C++</span>
+            <span class="bigo">Zero External Libraries</span>
+            <span class="bigo pink">68/68 QA Passed</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Overview Grid -->
+  <div class="overview" id="overview">
+    <h3>Slide Overview (Click any slide or press G / Esc to close)</h3>
+    <div class="ov-grid" id="ovGrid"></div>
+  </div>
+
+  <!-- Minimal Presenter Toolbar -->
+  <div class="toolbar">
+    <button class="tbtn" id="prevBtn" title="Previous (←)">←</button>
+    <span class="counter" id="counter">01 / 13</span>
+    <button class="tbtn" id="nextBtn" title="Next (→ / Space)">→</button>
+    <button class="tbtn" id="gridBtn" title="Slide Overview (G)">⊞ Grid</button>
+    <button class="tbtn" id="fsBtn" title="Fullscreen (F)">⛶</button>
+    <button class="tbtn" id="editBtn" title="Toggle Edit Mode (E)">✏️ Edit</button>
+    <button class="tbtn gold" id="saveBtn" title="Download edited presentation HTML">💾 Save HTML</button>
+    <button class="tbtn" id="resetEditsBtn" title="Reset saved text &amp; image edits">↺</button>
+  </div>
+
+  <div class="flash" id="flash"></div>
+  <div class="toast" id="toast"></div>
+  <input type="file" id="filePicker" accept="image/*" style="display:none;">
+
+  <script src="slides.js"></script>
+</body>
+</html>
