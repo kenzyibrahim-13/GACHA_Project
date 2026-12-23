@@ -19,7 +19,7 @@
 #include "gacha_rules.hpp"
 #include "dp-code-algo.h"
 #include "divide_conquer.hpp"
-#include "randomizer.hpp"
+#include "Randomisation.hpp"
 #include "knapsack.hpp"
 
 using namespace std;
@@ -125,40 +125,50 @@ static int cmdMulti(int argc, char** argv) {
 // ---------------- Module 3: live wishes + luck judge ----------------
 static int cmdWish(int argc, char** argv) {
     if (argc < 10) { fail("usage: wish rng pity guarantee pity4 huntPulls huntG huntP count"); return 1; }
-    WishState s;
-    s.rng = (u32)strtoul(argv[2], 0, 10);
+    uint32_t rngSeed = (uint32_t)strtoul(argv[2], 0, 10);
+    Mulberry32 rng(rngSeed);
+    GachaState s;
     s.pity = argInt(argc, argv, 3);
-    s.guarantee = argInt(argc, argv, 4);
+    int gInt = argInt(argc, argv, 4);
+    s.guaranteed = (gInt != 0);
+    s.copies = 0;
     s.pity4 = argInt(argc, argv, 5);
     int huntPulls = argInt(argc, argv, 6), huntG = argInt(argc, argv, 7), huntP = argInt(argc, argv, 8);
     int count = argInt(argc, argv, 9);
-    if (s.pity < 0 || s.pity >= HARD_PITY || (s.guarantee != 0 && s.guarantee != 1) || count < 1 || count > 100) {
+    if (s.pity < 0 || s.pity >= HARD_PITY || (gInt != 0 && gInt != 1) || count < 1 || count > 100) {
         fail("invalid wish state"); return 1;
     }
 
     printf("{\"ok\":true,\"results\":[");
     for (int i = 0; i < count; i++) {
-        WishResult w = singleWish(s);
+        int pullNumber = s.pity + 1;
+        double rate = getFiveStarProbability(s.pity);
+        PullResult pr = singlePull(s, rng);
+        int rarity = (pr == FEATURED || pr == NON_FEATURED) ? 5 : (pr == FOUR_STAR ? 4 : 3);
+        bool featured = (pr == FEATURED);
+        bool lost5050 = (pr == NON_FEATURED);
         huntPulls++;
         printf(i ? ",{" : "{");
         printf("\"rarity\":%d,\"featured\":%s,\"lost5050\":%s,\"pullNumber\":%d,\"rate\":%.4f",
-               w.rarity, w.featured ? "true" : "false", w.lost5050 ? "true" : "false", w.pullNumber, w.rate);
-        if (w.featured) {
+               rarity, featured ? "true" : "false", lost5050 ? "true" : "false", pullNumber, rate);
+        if (featured) {
             // Luck Judge: how lucky was this hunt compared to the exact DP curve?
             dpResult exact = probCalculator(1, huntG, huntP);
-            LuckReport L = judgeLuck(huntPulls, exact.cdf);
+            int evalN = huntPulls;
+            if (evalN >= (int)exact.cdf.size()) evalN = (int)exact.cdf.size() - 1;
+            LuckResult L = evaluateLuck(evalN, exact.cdf);
             printf(",\"luck\":{\"pulls\":%d,\"luckierThan\":%.6f,\"cdfAtPulls\":%.6f,\"median\":%d,\"verdict\":\"%s\",\"cdf\":",
-                   L.pulls, L.luckierThan, L.cdfAtPulls, L.median, L.verdict);
+                   huntPulls, L.luckierThan, L.probability, L.median, L.category.c_str());
             printArray(exact.cdf.data(), (int)exact.cdf.size());
             printf("}");
             huntPulls = 0;            // a new hunt starts from the state after this pull
-            huntG = s.guarantee;
+            huntG = s.guaranteed ? 1 : 0;
             huntP = s.pity;
         }
         printf("}");
     }
     printf("],\"state\":{\"rng\":%u,\"pity\":%d,\"guarantee\":%d,\"pity4\":%d,\"huntPulls\":%d,\"huntG\":%d,\"huntP\":%d}}\n",
-           s.rng, s.pity, s.guarantee, s.pity4, huntPulls, huntG, huntP);
+           rng.getState(), s.pity, s.guaranteed ? 1 : 0, s.pity4, huntPulls, huntG, huntP);
     return 0;
 }
 
@@ -167,7 +177,7 @@ static int cmdSimulate(int argc, char** argv) {
     if (argc < 7) { fail("usage: simulate copies guarantee pity trials seed"); return 1; }
     int copies = argInt(argc, argv, 2), g = argInt(argc, argv, 3), pity = argInt(argc, argv, 4);
     int trials = argInt(argc, argv, 5);
-    u32 seed = (u32)strtoul(argv[6], 0, 10);
+    uint32_t seed = (uint32_t)strtoul(argv[6], 0, 10);
     if (!validState(copies, g, pity) || trials < 1 || trials > 100000) { fail("invalid input"); return 1; }
 
     dpResult exact = probCalculator(copies, g, pity);

@@ -23,7 +23,7 @@ Browser (web/)  ──HTTP/JSON──►  server.py  ──runs──►  build/
 | `engine/gacha_rules.hpp` | Shared constants (0.6%, soft pity 74, hard pity 90, 50/50) | All |
 | `engine/dp-code-algo.*` | **M1** Exact DP: state `(copies, guarantee, pity)`, rolling array, CDF, percentiles | Member 1 |
 | `engine/divide_conquer.*` | **M2** D&C convolution tree for K banners, binary-search percentiles | Member 2 |
-| `engine/randomizer.*` | **M3** Mulberry32 PRNG, 1/10-pull wish randomizer, Luck Judge, Monte-Carlo check | Member 3 |
+| `engine/Randomisation.*` | **M3** Mulberry32 PRNG, 1/10-pull wish randomizer, Luck Judge, Monte-Carlo check | Member 3 |
 | `engine/knapsack.*` | Budget planner (0/1 knapsack) | knapsack branch |
 | `engine/gacha_engine.cpp` | **M4** Integration CLI: every module → JSON | Member 4 |
 | `server.py`, `web/` | **M4** Dashboard UI | Member 4 |
@@ -64,7 +64,7 @@ It covers:
 
 Only the randomizer tests:
 ```
-g++ -std=c++11 -O2 -static -o build/test_randomizer tests/test_randomizer.cpp engine/randomizer.cpp engine/dp-code-algo.cpp
+g++ -std=c++11 -O2 -static -o build/test_randomizer tests/test_randomizer.cpp engine/Randomisation.cpp engine/dp-code-algo.cpp
 build/test_randomizer
 ```
 

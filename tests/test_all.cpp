@@ -11,7 +11,7 @@
 #include "../engine/gacha_rules.hpp"
 #include "../engine/dp-code-algo.h"
 #include "../engine/divide_conquer.hpp"
-#include "../engine/randomizer.hpp"
+#include "../engine/Randomisation.hpp"
 #include "../engine/knapsack.hpp"
 
 using namespace std;
@@ -266,11 +266,11 @@ static void testRandomizer() {
     Mulberry32 x(42), y(42), z(43);
     bool same = true, differs = false;
     for (int i = 0; i < 1000; i++) {
-        u32 a = x.nextU32(), b = y.nextU32(), c = z.nextU32();
+        double a = x.generateRandom(), b = y.generateRandom(), c = z.generateRandom();
         if (a != b) same = false;
         if (a != c) differs = true;
     }
-    check(same, "same seed -> identical sequence");
+    check(same && x.getState() == y.getState(), "same seed -> identical sequence & state");
     check(differs, "different seed -> different sequence");
 
     Mulberry32 r(7);
@@ -279,12 +279,12 @@ static void testRandomizer() {
     int buckets[10] = {0};
     const int N = 100000;
     for (int i = 0; i < N; i++) {
-        double v = r.nextDouble();
+        double v = r.generateRandom();
         if (v < 0 || v >= 1) inRange = false;
         s += v;
         buckets[(int)(v * 10)]++;
     }
-    check(inRange, "nextDouble() stays in [0, 1)");
+    check(inRange, "generateRandom() stays in [0, 1)");
     check(absd(s / N - 0.5) < 0.01, "mean of 100k draws is ~0.5");
     // chi-square uniformity test, 9 degrees of freedom, 99.9% critical value = 27.88
     double chi = 0;
@@ -292,38 +292,48 @@ static void testRandomizer() {
     printf("         chi-square = %.2f (must be < 27.88)\n", chi);
     check(chi < 27.88, "chi-square uniformity test passes");
 
-    WishState hp = {123u, 89, 0, 0};
-    WishResult w1 = singleWish(hp);
-    check(w1.rarity == 5 && hp.pity == 0, "edge p = 89: next pull is a 5-star, pity resets");
+    GachaState hp;
+    hp.pity = 89; hp.guaranteed = false; hp.copies = 0; hp.pity4 = 0;
+    Mulberry32 rngHp(123u);
+    PullResult w1 = singlePull(hp, rngHp);
+    check((w1 == FEATURED || w1 == NON_FEATURED) && hp.pity == 0, "edge p = 89: next pull is a 5-star, pity resets");
 
-    WishState gu = {999u, 89, 1, 0};
-    WishResult w2 = singleWish(gu);
-    check(w2.featured && gu.guarantee == 0, "edge guaranteed = 1: 5-star is featured, guarantee consumed");
+    GachaState gu;
+    gu.pity = 89; gu.guaranteed = true; gu.copies = 0; gu.pity4 = 0;
+    Mulberry32 rngGu(999u);
+    PullResult w2 = singlePull(gu, rngGu);
+    check(w2 == FEATURED && !gu.guaranteed && gu.copies == 1, "edge guaranteed = 1: 5-star is featured, guarantee consumed, copies incremented");
 
     // losing a 50/50 must set the guarantee
     bool lossSetsGuarantee = true, sawLoss = false;
-    for (u32 seed = 1; seed < 500; seed++) {
-        WishState t = {seed, 89, 0, 0};
-        WishResult w = singleWish(t);
-        if (w.lost5050) { sawLoss = true; if (t.guarantee != 1) lossSetsGuarantee = false; }
+    for (uint32_t seed = 1; seed < 500; seed++) {
+        GachaState t;
+        t.pity = 89; t.guaranteed = false; t.copies = 0; t.pity4 = 0;
+        Mulberry32 rngT(seed);
+        PullResult w = singlePull(t, rngT);
+        if (w == NON_FEATURED) { sawLoss = true; if (!t.guaranteed) lossSetsGuarantee = false; }
     }
     check(sawLoss && lossSetsGuarantee, "losing a 50/50 sets guarantee = 1");
 
-    // 10-pull = 10 single pulls with the same seed
-    WishState m1 = {555u, 40, 0, 3}, m2 = m1;
-    vector<WishResult> ten = multiWish(m1, 10);
+    // tenPulls = 10 singlePull calls with the same seed
+    GachaState m1; m1.pity = 40; m1.guaranteed = false; m1.copies = 0; m1.pity4 = 3;
+    GachaState m2 = m1;
+    Mulberry32 rng1(555u), rng2(555u);
+    vector<PullResult> ten = tenPulls(m1, rng1);
     bool tenMatches = ten.size() == 10;
-    for (int i = 0; tenMatches && i < 10; i++) if (singleWish(m2).rarity != ten[i].rarity) tenMatches = false;
-    check(tenMatches && m1.rng == m2.rng && m1.pity == m2.pity, "10-pull equals 10 single pulls (same state after)");
+    for (int i = 0; tenMatches && i < 10; i++) if (singlePull(m2, rng2) != ten[i]) tenMatches = false;
+    check(tenMatches && rng1.getState() == rng2.getState() && m1.pity == m2.pity && m1.pity4 == m2.pity4,
+          "tenPulls equals 10 singlePull calls (same state after)");
 
     // pity never passes 89, 4-star pity never passes 9
-    WishState f = {2024u, 0, 0, 0};
+    GachaState f; f.pity = 0; f.guaranteed = false; f.copies = 0; f.pity4 = 0;
+    Mulberry32 rngF(2024u);
     bool pityOk = true;
     int streak4 = 0, worst4 = 0;
     for (int i = 0; i < 50000; i++) {
-        WishResult w = singleWish(f);
+        PullResult w = singlePull(f, rngF);
         if (f.pity < 0 || f.pity >= HARD_PITY) pityOk = false;
-        streak4 = w.rarity >= 4 ? 0 : streak4 + 1;
+        streak4 = (w == NO_FIVE_STAR) ? streak4 + 1 : 0;
         if (streak4 > worst4) worst4 = streak4;
     }
     check(pityOk, "pity always stays in 0..89 over 50k pulls");
@@ -342,12 +352,14 @@ static void testRandomizer() {
         check(gap < 0.02, name);
     }
 
-    // luck judge
+    // luck judge (evaluateLuck)
     dpResult fresh = probCalculator(1, 0, 0);
-    LuckReport best = judgeLuck(1, fresh.cdf), worst = judgeLuck(180, fresh.cdf), mid = judgeLuck(80, fresh.cdf);
-    check(best.luckierThan > 0.99, "luck judge: winning on pull 1 beats >99% of players");
-    check(near(worst.luckierThan, 0.0, 1e-9), "luck judge: worst case beats 0% of players");
-    check(mid.median == 80 && mid.luckierThan > 0.4 && mid.luckierThan <= 0.5, "luck judge: median pull count is about 50%");
+    LuckResult best = evaluateLuck(1, fresh.cdf), worst = evaluateLuck(180, fresh.cdf), mid = evaluateLuck(80, fresh.cdf);
+    LuckResult bad = evaluateLuck(-1, fresh.cdf);
+    check(best.valid && best.luckierThan > 0.99 && best.category == "Very Lucky", "luck judge: winning on pull 1 beats >99% (Very Lucky)");
+    check(worst.valid && near(worst.luckierThan, 0.0, 1e-9) && worst.category == "Very Unlucky", "luck judge: worst case beats 0% (Very Unlucky)");
+    check(mid.valid && mid.median == 80 && mid.luckierThan > 0.4 && mid.luckierThan <= 0.5, "luck judge: median pull count is about 50%");
+    check(!bad.valid && bad.category == "Invalid Input", "luck judge: invalid N returns valid = false");
 }
 
 // ---------------------------------------------------------------------

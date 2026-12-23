@@ -62,7 +62,7 @@ const THREE = [
   { name: "Iron Sword", emoji: "🗡️" }, { name: "Oak Bow", emoji: "🏹" }, { name: "Old Tome", emoji: "📘" },
   { name: "Hunting Spear", emoji: "🔱" }, { name: "Wooden Shield", emoji: "🛡️" }
 ];
-const VERDICT_EMOJI = { "Blessed by RNG": "🌟", "Lucky": "🍀", "Average": "😐", "Unlucky": "🌧️", "Cursed": "💀" };
+const VERDICT_EMOJI = { "Very Lucky": "🌟", "Lucky": "🍀", "Average": "😐", "Unlucky": "🌧️", "Very Unlucky": "💀" };
 
 let W = {};
 
