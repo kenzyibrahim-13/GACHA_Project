@@ -31,11 +31,15 @@
   <main>
     <!-- ================= WISH SIMULATOR (Module 3) ================= -->
     <section id="wish" class="page active">
+      <div class="algo-banner">
+        <span class="algo-pill">Module 3 · Randomization (Mulberry32 PRNG) + Module 1 · Exact DP</span>
+        <p>Simulates deterministic 1-pull &amp; 10-pull wishes with soft/hard pity and 50/50 rules, then judges your luck against the exact DP curve.</p>
+      </div>
       <div class="grid wish-top">
         <div class="card banner">
           <div class="banner-art">🌅</div>
           <div class="banner-text">
-            <span class="tag">Limited Event Banner</span>
+            <span class="tag">Randomization · Mulberry32 PRNG</span>
             <h2>Aurora <small>· Dawn Empress</small></h2>
             <p>Soft pity from pull 74 · Hard pity at 90 · 50/50 on every 5★</p>
             <div class="wish-buttons">
@@ -46,7 +50,8 @@
         </div>
 
         <div class="card state">
-          <h3>Banner State</h3>
+          <h3>Banner State · Wish Randomization (M3)</h3>
+          <p class="algo-desc">Tracks live 5★/4★ pity, 50/50 guarantee, and the Mulberry32 PRNG seed state.</p>
           <div class="pity-label"><span>5★ Pity</span><b id="pityText">0 / 90</b></div>
           <div class="pity-bar"><div id="pityFill"></div><i class="soft-mark" title="Soft pity starts"></i></div>
           <div class="pity-legend"><span>0</span><span>soft 74</span><span>90</span></div>
@@ -74,12 +79,15 @@
       </div>
 
       <div class="card results-card">
+        <h3>Live Wish Results · Mulberry32 PRNG (M3)</h3>
+        <p class="algo-desc">Each wish draws from our from-scratch Mulberry32 PRNG using exact soft-pity and 50/50 transitions.</p>
         <div id="results" class="results"><p class="placeholder">Make a wish to see your pulls ✨</p></div>
       </div>
 
       <div class="grid three">
         <div class="card">
-          <h3>Session Stats</h3>
+          <h3>Session Stats · Randomization Tracker</h3>
+          <p class="algo-desc">Counts total wishes, gems spent, and rarity drops produced by the PRNG.</p>
           <div class="stats">
             <div><small>Total pulls</small><b id="stTotal">0</b></div>
             <div><small>Gems spent</small><b id="stGems">0</b></div>
@@ -90,12 +98,14 @@
           </div>
         </div>
         <div class="card">
-          <h3>Luck Judge</h3>
+          <h3>Luck Judge Graph · Exact DP vs Your Pull (M1 + M3)</h3>
+          <p class="algo-desc">Plots your actual pull count on Module 1's exact DP CDF curve to score how lucky you were.</p>
           <div id="luckBox" class="luck"><p class="placeholder">Get Aurora to see how lucky you were compared with the exact DP odds.</p></div>
           <canvas id="luckChart" class="chart small-chart"></canvas>
         </div>
         <div class="card">
-          <h3>Pull History</h3>
+          <h3>Pull History · 4★ &amp; 5★ Log (M3)</h3>
+          <p class="algo-desc">Records every 4★ and 5★ dropped during this seeded randomization session.</p>
           <ul id="history" class="history"><li class="placeholder">No 4★ or 5★ yet.</li></ul>
         </div>
       </div>
@@ -103,9 +113,14 @@
 
     <!-- ================= ODDS CALCULATOR (Module 1) ================= -->
     <section id="odds" class="page">
+      <div class="algo-banner">
+        <span class="algo-pill">Module 1 · Exact Dynamic Programming + Module 3 · Monte Carlo</span>
+        <p>Computes exact pull-by-pull odds with rolling-array DP and binary-search percentiles, and verifies them with Monte Carlo simulation.</p>
+      </div>
       <div class="grid two">
         <div class="card controls">
-          <h3>Your Situation</h3>
+          <h3>DP Inputs &amp; Monte Carlo Verifier (M1 + M3)</h3>
+          <p class="algo-desc">Adjust pity, copies, guarantee, and budget to solve the DP table or simulate 20,000 hunts.</p>
           <div class="presets">
             <button class="preset" data-odds="0,1,90,0">Fresh start</button>
             <button class="preset" data-odds="73,1,30,0">Soft pity (73)</button>
@@ -137,7 +152,7 @@
           <div class="result-head">
             <div class="ring" id="oRing"><span id="oChance">–</span></div>
             <div>
-              <h3>Chance of success within budget</h3>
+              <h3>Success Odds · Exact DP + Binary Search (M1)</h3>
               <div class="chips">
                 <div class="chip"><small>50% sure</small><b id="oP50">–</b></div>
                 <div class="chip"><small>90% sure</small><b id="oP90">–</b></div>
@@ -152,6 +167,10 @@
               </div>
             </div>
           </div>
+          <div class="chart-head">
+            <div class="chart-title" id="oddsChartTitle">Exact DP Probability Graph (CDF &amp; PMF)</div>
+            <p class="algo-desc" id="oddsChartDesc">Exact cumulative success curve (gold) and per-pull probability bars (purple) from Module 1's DP.</p>
+          </div>
           <canvas id="oddsChart" class="chart"></canvas>
           <div class="legend"><span class="lg gold"></span>Exact CDF (DP) <span class="lg purple"></span>Chance on each pull (PMF, scaled) <span class="lg cyan dashed"></span>Simulated</div>
         </div>
@@ -160,9 +179,14 @@
 
     <!-- ================= MULTI-BANNER (Module 2) ================= -->
     <section id="multi" class="page">
+      <div class="algo-banner">
+        <span class="algo-pill">Module 2 · Divide &amp; Conquer + FFT Convolution (with Module 1 DP)</span>
+        <p>Solves Module 1's DP for each independent banner (Character or Weapon rules), then merges them via a recursive D&amp;C + FFT tree.</p>
+      </div>
       <div class="grid two">
         <div class="card controls">
-          <h3>Banners to clear</h3>
+          <h3>Banner List · Per-Banner Exact DP (M1)</h3>
+          <p class="algo-desc">Add up to 5 independent banners with their own rules, copies, pity, and guarantee.</p>
           <div class="presets">
             <button class="preset" data-multi="charWeapon">Char + Weapon</button>
             <button class="preset" data-multi="twoChars">2 Chars + Weapon</button>
@@ -184,7 +208,7 @@
           <div class="result-head">
             <div class="ring" id="mRing"><span id="mChance">–</span></div>
             <div>
-              <h3>Chance of clearing ALL banners</h3>
+              <h3>Combined Odds · Divide &amp; Conquer + FFT (M2)</h3>
               <div class="chips">
                 <div class="chip"><small>50% sure</small><b id="mP50">–</b></div>
                 <div class="chip"><small>90% sure</small><b id="mP90">–</b></div>
@@ -198,6 +222,10 @@
               </div>
             </div>
           </div>
+          <div class="chart-head">
+            <div class="chart-title">Multi-Banner Combined CDF Graph · Divide &amp; Conquer + FFT</div>
+            <p class="algo-desc">Combines individual banner DP curves into one overall probability curve for clearing every banner.</p>
+          </div>
           <canvas id="multiChart" class="chart"></canvas>
           <div class="legend" id="multiLegend"></div>
         </div>
@@ -206,9 +234,14 @@
 
     <!-- ================= BUDGET PLANNER (knapsack branch) ================= -->
     <section id="planner" class="page">
+      <div class="algo-banner">
+        <span class="algo-pill">0/1 Knapsack DP + Module 1 (Exact DP) + Module 2 (D&amp;C Refinement)</span>
+        <p>Prices each character at its 90%-confidence DP cost, picks max value via 0/1 Knapsack DP, then refines with M2 combined odds.</p>
+      </div>
       <div class="grid two">
         <div class="card controls">
-          <h3>Wishlist</h3>
+          <h3>Wishlist · 0/1 Knapsack Items (M1 Costs)</h3>
+          <p class="algo-desc">Assign copies and priority values (1–10); Module 1 computes each item's 90%-confidence wish cost.</p>
           <div class="plan-head"><span>Character</span><span>Copies</span><span>Value (1-10)</span><span></span></div>
           <div id="planList"></div>
           <button class="btn small" id="addPlan">＋ Add character</button>
@@ -223,7 +256,8 @@
           </div>
         </div>
         <div class="card">
-          <h3>Best plan</h3>
+          <h3>Optimal Plan · 0/1 Knapsack DP + D&amp;C Check</h3>
+          <p class="algo-desc">Selects the highest-value character set fitting your budget while keeping combined success odds ≥ 90%.</p>
           <div class="chips">
             <div class="chip"><small>Total value</small><b id="pValue">–</b></div>
             <div class="chip"><small>Wishes used</small><b id="pUsed">–</b></div>
@@ -238,19 +272,22 @@
     <section id="bench" class="page">
       <div class="card bench-head">
         <div>
-          <h3>Runtime scaling</h3>
-          <p class="hint">Times the real C++ modules: DP as N grows (more copies → more pulls), and multi-banner merging as K grows.</p>
+          <span class="algo-pill">Empirical Runtime Scaling · C++ Engine Benchmarks</span>
+          <h3>Runtime Scaling · Module 1 (DP) &amp; Module 2 (D&amp;C + FFT)</h3>
+          <p class="hint">Times the compiled C++ algorithms live to verify actual runtime growth against Big-O bounds.</p>
         </div>
         <button class="btn gold" id="benchBtn">▶ Run benchmarks</button>
       </div>
       <div class="grid two">
         <div class="card">
-          <h3>Module 1 · DP time vs N <span class="bigo">expected O(N·C·P), about quadratic in C</span></h3>
+          <h3>Exact DP Runtime Graph (M1) · Time vs Pulls N <span class="bigo">O(N·C·P)</span></h3>
+          <p class="algo-desc">Measures rolling-array DP runtime as copies grow (C = 1→7) and confirms Σ prob = 1.000000.</p>
           <canvas id="benchDp" class="chart"></canvas>
           <div id="benchDpTable" class="table"></div>
         </div>
         <div class="card">
-          <h3>Module 2 · Combining K banners <span class="bigo">D&amp;C+FFT O(KN log KN log K) vs Naive O(K²N²)</span></h3>
+          <h3>D&amp;C + FFT vs Naive Convolution Graph (M2) · Time vs Banners K <span class="bigo">O(KN log KN log K) vs O(K²N²)</span></h3>
+          <p class="algo-desc">Compares our recursive D&amp;C + Cooley-Tukey FFT tree against sequential one-by-one merging.</p>
           <canvas id="benchDc" class="chart"></canvas>
           <div class="legend"><span class="lg gold"></span>Divide &amp; Conquer + FFT <span class="lg cyan"></span>One-by-one naive</div>
           <div id="benchDcTable" class="table"></div>
