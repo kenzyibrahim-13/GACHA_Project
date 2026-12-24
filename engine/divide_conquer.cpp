@@ -4,24 +4,24 @@
 namespace {
 struct Complex { double r, i; };
 
-// From-scratch iterative Cooley-Tukey Radix-2 FFT (no external libraries)
-// Time: O(n log n) where n is a power of 2
-void fft_inplace(Complex* a, int n, bool invert) {
+//from scratch iterative Cooley-Tukey Radix-2 FFT (no external libraries)
+//O(n log n) time complexity, where n is a power of 2
+void fft_inplace(Complex* a, int n, bool invert){
     // bit-reversal permutation
-    for (int i = 1, j = 0; i < n; ++i) {
-        int bit = n >> 1;
-        for (; j & bit; bit >>= 1) j ^= bit;
+    for(int i=1, j=0; i<n; ++i){
+        int bit =n>>1;
+        for(; j & bit; bit >>= 1) j ^= bit;
         j ^= bit;
-        if (i < j) { Complex tmp = a[i]; a[i] = a[j]; a[j] = tmp; }
+        if(i<j){ Complex tmp = a[i]; a[i] = a[j]; a[j] = tmp; }
     }
     const double PI = 3.14159265358979323846;
-    for (int len = 2; len <= n; len <<= 1) {
-        double ang = 2.0 * PI / len * (invert ? -1.0 : 1.0);
+    for(int len = 2; len <= n; len <<= 1){
+        double ang = 2.0*PI/len*(invert ? -1.0 : 1.0);
         double wr_step = std::cos(ang), wi_step = std::sin(ang);
-        for (int i = 0; i < n; i += len) {
+        for(int i=0; i<n; i += len){
             double wr = 1.0, wi = 0.0;
-            int half = len >> 1;
-            for (int j = 0; j < half; ++j) {
+            int half = len>>1;
+            for(int j=0; j<half; ++j){
                 Complex u = a[i + j];
                 Complex v = a[i + j + half];
                 double vr = v.r * wr - v.i * wi;
@@ -34,15 +34,15 @@ void fft_inplace(Complex* a, int n, bool invert) {
             }
         }
     }
-    if (invert) {
-        for (int i = 0; i < n; ++i) { a[i].r /= n; a[i].i /= n; }
+    if(invert){
+        for(int i = 0; i<n; ++i) { a[i].r /= n; a[i].i /= n; }
     }
 }
 } // namespace
 
 double* convolve_two_naive(const double* pmf_a, int len_a, const double* pmf_b, int len_b, int max_pulls, int& out_len){
     if (pmf_a == nullptr || pmf_b == nullptr || len_a <= 0 || len_b <= 0 || len_a > 100000000 || len_b > 100000000) {
-        out_len = 0;   // invalid input: not a distribution
+        out_len = 0;   //invalid input: not a distribution
         return nullptr;
     }
     int full_len= len_a+len_b-1; //length of both
